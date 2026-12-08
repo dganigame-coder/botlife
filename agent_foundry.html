@@ -484,23 +484,23 @@
   <div class="brand">
     <span>◆ AGENT FOUNDRY 3D</span>
   </div>
-  <div class="api-controls">
-    <input type="password" id="apiKeyInput" placeholder="Gemini API Key..." size="16" />
+  <form class="api-controls" onsubmit="return false;">
+    <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Gemini API Key..." size="16" />
     <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
       <input type="checkbox" id="persistKeyChk" /> Save Key
     </label>
-    <button id="fetchModelsBtn">Fetch Models</button>
+    <button type="button" id="fetchModelsBtn">Fetch Models</button>
     <select id="modelSelect" title="Auto-prioritizes fast, low-cost Flash-Lite / Flash models">
       <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast)</option>
       <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
       <option value="gemini-4-argon">gemini-4-argon (Reasoning)</option>
     </select>
-    <button id="autoMeshBtn" class="active-toggle" title="Allow agents to collaborate & spawn new specialists dynamically">🔗 Auto-Spawn: ON</button>
-    <button id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
-    <button id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
-    <button id="importBtn" title="Restore saved agents & histories from JSON">Import</button>
+    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow agents to collaborate & spawn new specialists dynamically">🔗 Auto-Spawn: ON</button>
+    <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
+    <button type="button" id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
+    <button type="button" id="importBtn" title="Restore saved agents & histories from JSON">Import</button>
     <input type="file" id="importFileInput" accept=".json" style="display:none" />
-  </div>
+  </form>
 </header>
 
 <main>
@@ -541,9 +541,9 @@
       <span>Window: <b id="ctxCount">0/6 msgs</b></span>
       <span>Tokens: <b id="tokenCounter">0</b></span>
       <div style="display:flex; gap:5px;">
-        <button id="sleepToggleBtn" style="padding: 2px 8px; font-size: 0.72rem;">💤 Sleep</button>
-        <button id="stopSpeechBtn" style="padding: 2px 8px; font-size: 0.72rem;">Mute</button>
-        <button id="clearChatBtn" style="padding: 2px 8px; font-size: 0.72rem;">Clear Chat</button>
+        <button type="button" id="sleepToggleBtn" style="padding: 2px 8px; font-size: 0.72rem;">💤 Sleep</button>
+        <button type="button" id="stopSpeechBtn" style="padding: 2px 8px; font-size: 0.72rem;">Mute</button>
+        <button type="button" id="clearChatBtn" style="padding: 2px 8px; font-size: 0.72rem;">Clear Chat</button>
       </div>
     </div>
 
@@ -1087,7 +1087,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   rimLight.position.set(0, 2.2, -2.5);
   scene.add(rimLight);
 
-  // Perspective Luminous Circuit Floor (inspired by Reference 2)
+  // Perspective Luminous Circuit Floor
   const floorGroup = new THREE.Group();
   floorGroup.position.y = -1.65;
   const grid = new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528);
@@ -1166,7 +1166,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     return tex;
   }
 
-  // Procedural Canvas Texture for Floating Luminous Role Icon Cards (Reference 2)
+  // Procedural Canvas Texture for Floating Luminous Role Icon Cards
   function createRoleSymbolCardTexture(archetype, symbolIndex, primaryHex, glowHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
@@ -1178,7 +1178,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     roundRect(ctx, 18, 18, 220, 220, 34);
     ctx.fill();
 
-    // Luminous golden-cyan double frame (inspired by Reference 2)
+    // Luminous golden-cyan double frame
     ctx.strokeStyle = '#fde68a';
     ctx.shadowColor = glowHex;
     ctx.shadowBlur = 18;
@@ -1303,9 +1303,9 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         ctx.strokeRect(-28, -28, 56, 56);
       }
     } else {
-      // Architect / Default (Human-Agent Node, Blueprint Grid, Cube, Hub)
+      // Architect / Default
       if (variant === 0) {
-        // Humanoid silhouette node (matches Reference 2 right-middle card)
+        // Humanoid silhouette node
         ctx.beginPath(); ctx.arc(0, -32, 13, 0, Math.PI * 2); ctx.fill();
         roundRect(ctx, -22, -12, 44, 52, 12); ctx.fill();
       } else if (variant === 1) {
@@ -1316,12 +1316,12 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         ctx.moveTo(0, 0); ctx.lineTo(-38, -22);
         ctx.stroke();
       } else if (variant === 2) {
-        // Concentric arc relay (matches Reference 2 left-upper card)
+        // Concentric arc relay
         ctx.beginPath(); ctx.arc(0, 0, 42, -Math.PI * 0.7, Math.PI * 0.7); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI * 0.3, Math.PI * 1.7); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Agent portrait badge (matches Reference 2 top-left card)
+        // Agent portrait badge
         ctx.beginPath(); ctx.arc(0, -16, 18, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 32, 32, Math.PI, 0); ctx.stroke();
       }
@@ -1351,43 +1351,35 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      // Elongate cranium vertically and narrow width slightly for human proportions
       v.y *= 1.26;
       v.x *= 0.86;
       v.z *= 0.94;
 
-      // Taper lower half into refined jawline and chin
       if (v.y < 0) {
         const jawT = Math.min(1, Math.abs(v.y) / 0.53);
         v.x *= (1.0 - jawT * 0.36);
         if (v.z > 0) {
           v.z *= (1.0 - jawT * 0.14);
         } else {
-          // Tuck back of neck/occiput
           v.z *= (1.0 - jawT * 0.42);
         }
       }
 
-      // Subtle brow ridge & eye socket recess on front face
       if (v.z > 0.22) {
-        // Brow ridge
         if (v.y > 0.06 && v.y < 0.16 && Math.abs(v.x) < 0.24) {
           v.z += 0.022 * Math.cos((v.x / 0.24) * Math.PI * 0.5);
         }
-        // Eye sockets
         const eyeDistL = Math.hypot((v.x + 0.135) * 1.2, (v.y - 0.02) * 2.1);
         const eyeDistR = Math.hypot((v.x - 0.135) * 1.2, (v.y - 0.02) * 2.1);
         if (eyeDistL < 0.14) v.z -= (0.14 - eyeDistL) * 0.26;
         if (eyeDistR < 0.14) v.z -= (0.14 - eyeDistR) * 0.26;
 
-        // Sculpted nose bridge & tip
         if (Math.abs(v.x) < 0.065 && v.y < 0.06 && v.y > -0.17) {
           const noseProfile = Math.sin(((0.06 - v.y) / 0.23) * Math.PI);
           const widthFalloff = Math.cos((v.x / 0.065) * Math.PI * 0.5);
           v.z += 0.058 * noseProfile * widthFalloff;
         }
 
-        // Subtle lips contour
         if (Math.abs(v.x) < 0.11 && v.y < -0.21 && v.y > -0.30) {
           const lipWave = Math.sin(((v.y + 0.30) / 0.09) * Math.PI);
           v.z += 0.022 * lipWave * Math.cos((v.x / 0.11) * Math.PI * 0.5);
@@ -1407,21 +1399,17 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      // Flatten depth for anatomical chest silhouette
       v.z *= 0.62;
 
-      // Broaden upper shoulders, taper waist
-      const normY = (v.y + 0.46) / 0.92; // 0 at waist, 1 at collarbone
+      const normY = (v.y + 0.46) / 0.92;
       const shoulderFlare = 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.36;
       v.x *= shoulderFlare;
 
-      // Sculpted pectoral chest curve on front
       if (v.z > 0 && normY > 0.25 && normY < 0.92) {
         const pecBulge = Math.sin(((normY - 0.25) / 0.67) * Math.PI) * 0.08;
         v.z += pecBulge * Math.cos(Math.min(1, Math.abs(v.x) / 0.65) * Math.PI * 0.5);
       }
 
-      // Collarbone scoop
       if (normY > 0.88 && Math.abs(v.x) < 0.25 && v.z > 0) {
         v.y -= 0.07 * Math.cos((v.x / 0.25) * Math.PI * 0.5);
       }
@@ -1447,7 +1435,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
     const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
 
-    // Glossy Ceramic / Metallic Armor Material (matches Reference 1 sleek finish)
+    // Glossy Ceramic / Metallic Armor Material
     const armorMat = new THREE.MeshPhysicalMaterial({
       color: pColor,
       metalness: 0.22,
@@ -1457,14 +1445,14 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       reflectivity: 0.9
     });
 
-    // Dark Carbon-Titanium Mechanical Under-Frame (neck cables, joints, waist)
+    // Dark Carbon-Titanium Mechanical Under-Frame
     const darkFrameMat = new THREE.MeshStandardMaterial({
       color: 0x111827,
       metalness: 0.78,
       roughness: 0.32
     });
 
-    // Glowing Circuit Trace Overlay Material (matches Reference 2 luminous PCB lines)
+    // Glowing Circuit Trace Overlay Material
     const circuitMat = new THREE.MeshBasicMaterial({
       map: circuitTex,
       transparent: true,
@@ -1487,12 +1475,11 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     headMesh.userData = { agentId: agent.id };
     headPivot.add(headMesh);
 
-    // Subtle circuit trace shell over cranium
     const headCircuit = new THREE.Mesh(sharedHeadGeo, circuitMat);
     headCircuit.scale.setScalar(1.006);
     headPivot.add(headCircuit);
 
-    // Side Ear Audio Pods (Reference 1)
+    // Side Ear Audio Pods
     const earGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.07, 24);
     earGeo.rotateZ(Math.PI / 2);
     const leftEar = new THREE.Mesh(earGeo, darkFrameMat);
@@ -1508,9 +1495,9 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     rightEarRing.position.set(0.396, 0.02, -0.02);
     headPivot.add(leftEar, rightEar, leftEarRing, rightEarRing);
 
-    // Luminous Almond Eyes (Reference 1 & 2)
+    // Luminous Almond Eyes (Fixed: BufferGeometry.scale(x, y, z))
     const eyeGeo = new THREE.SphereGeometry(0.046, 16, 16);
-    eyeGeo.scale.set(1.45, 0.55, 0.65);
+    eyeGeo.scale(1.45, 0.55, 0.65);
     const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
     leftEye.position.set(-0.125, 0.03, 0.345);
     leftEye.rotation.y = -0.18;
@@ -1528,18 +1515,16 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     group.add(headPivot);
 
-    // 2. ARTICULATED MECHANICAL NECK COLUMN & CONDUIT CABLES (Reference 1)
+    // 2. ARTICULATED MECHANICAL NECK COLUMN & CONDUIT CABLES
     const neckGroup = new THREE.Group();
     neckGroup.position.set(0, 0.18, -0.02);
     const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 20), darkFrameMat);
     neckGroup.add(neckCore);
 
-    // Glowing throat node
     const throatNode = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), eyeGlowMat);
     throatNode.position.set(0, -0.04, 0.14);
     neckGroup.add(throatNode);
 
-    // Side cervical cables
     for (const side of [-1, 1]) {
       const cableCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(side * 0.18, 0.18, -0.03),
@@ -1551,7 +1536,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     }
     group.add(neckGroup);
 
-    // 3. SCULPTED CHEST ARMOR + HOLOGRAPHIC CHEST REACTOR CORE (Reference 1 & 2)
+    // 3. SCULPTED CHEST ARMOR + HOLOGRAPHIC CHEST REACTOR CORE
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, -0.45, 0);
     torsoGroup.userData = { agentId: agent.id };
@@ -1564,7 +1549,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     chestCircuit.scale.setScalar(1.008);
     torsoGroup.add(chestCircuit);
 
-    // Glowing Chest Reactor Core & Halo
     const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), eyeGlowMat);
     coreDisc.rotation.x = Math.PI / 2;
     coreDisc.position.set(0, 0.06, 0.38);
@@ -1573,12 +1557,11 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     coreRing.position.set(0, 0.06, 0.385);
     torsoGroup.add(coreDisc, coreRing);
 
-    // Mechanical Abdomen / Waist Core
     const waistMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.34, 24), darkFrameMat);
     waistMesh.position.set(0, -0.58, -0.02);
     torsoGroup.add(waistMesh);
 
-    // 4. SHOULDER PAULDRONS & MECHANICAL UPPER ARMS (Reference 1)
+    // 4. SHOULDER PAULDRONS & MECHANICAL UPPER ARMS
     for (const side of [-1, 1]) {
       const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), darkFrameMat);
       shoulderJoint.position.set(side * 0.68, 0.26, -0.02);
@@ -1601,7 +1584,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     group.add(torsoGroup);
 
-    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS + CIRCUIT TRACES (Reference 2)
+    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS + CIRCUIT TRACES
     const cards = [];
     const cardSlots = [
       { x: -1.18, y: 0.72, z: 0.12 },
@@ -1639,7 +1622,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         phase: i * 1.15
       };
 
-      // Circuit trace line linking shoulder/chest to floating role card
       const sideSign = slot.x < 0 ? -1 : 1;
       const startPt = new THREE.Vector3(sideSign * 0.55, -0.35, 0.05);
       const elbowPt = new THREE.Vector3(slot.x * 0.76, slot.y, slot.z * 0.5);
@@ -1788,7 +1770,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       const targetSleep = agent.sleeping ? 1.0 : 0.0;
       rig.sleepLerp += (targetSleep - rig.sleepLerp) * 0.08;
 
-      // Smooth position & scale transition on stage
       if (rig.targetPos) {
         const sleepDrop = rig.sleepLerp * -0.32;
         const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + agentIdx) * 0.045;
@@ -1801,7 +1782,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         rig.group.scale.setScalar(s);
       }
 
-      // Speech & thinking energy envelope
       let localSpeech = 0.0;
       if (isSelected && isSpeaking) {
         const cadence = 0.45 + 0.35 * Math.abs(Math.sin(t * 11.0)) * Math.abs(Math.cos(t * 4.3));
@@ -1811,9 +1791,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         localSpeech = 0.35 + 0.25 * Math.sin(t * 12.0);
       }
 
-      // Subtle lifelike head & torso micro-motion (Reference 1 & 2 poise)
       if (agent.sleeping) {
-        // Head tilts downward in low-power sleep mode
         rig.headPivot.rotation.x += (0.28 - rig.headPivot.rotation.x) * 0.06;
         rig.headPivot.rotation.y += (0 - rig.headPivot.rotation.y) * 0.06;
       } else {
@@ -1824,46 +1802,38 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       }
       rig.torsoGroup.rotation.y = Math.sin(t * 0.6 + agentIdx) * 0.05 * (1.0 - rig.sleepLerp);
 
-      // Luminous Eyes, Mouth & Chest Core Modulation
       const currentGlow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
       if (isThinking || isSpeaking) {
         currentGlow.lerp(whiteFlash, 0.25 + localSpeech * 0.35);
       }
       rig.eyeGlowMat.color.copy(currentGlow);
 
-      // Eyes narrow slightly when sleeping, widen when active
       const eyeOpenScale = 1.0 - rig.sleepLerp * 0.78;
       rig.leftEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
       rig.rightEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
 
-      // Mouth aperture animates vertically during TTS speech
       const mouthOpen = isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0;
       rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, mouthOpen, 1.0);
 
-      // Chest reactor pulse
       const coreScale = 1.0 + (isThinking ? 0.14 * Math.sin(t * 10) : localSpeech * 0.18);
       rig.coreRing.scale.setScalar(coreScale);
       rig.coreRing.rotation.z += (agent.sleeping ? 0.002 : 0.015);
 
-      // Circuit overlay & pedestal opacity
       rig.circuitMat.opacity = (0.72 + localSpeech * 0.25) * (1.0 - rig.sleepLerp * 0.8);
       rig.traceMat.opacity = (isSelected ? 0.72 : 0.38) * (1.0 - rig.sleepLerp * 0.82);
       rig.pedestal.material.opacity = isSelected ? 0.75 : agent.sleeping ? 0.1 : 0.28;
 
-      // Floating Role Icon Cards gentle levitation + dynamic circuit connection
       rig.cards.forEach((c) => {
         const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1.0 - rig.sleepLerp);
         const floatX = c.mesh.userData.baseX * (1.0 - rig.sleepLerp * 0.14);
         c.mesh.position.set(floatX, floatY, c.mesh.userData.baseZ);
         c.mesh.material.opacity = (isSelected ? 0.96 : 0.78) * (1.0 - rig.sleepLerp * 0.68);
 
-        // Keep circuit line attached to floating card edge
         const endPt = new THREE.Vector3(floatX - c.sideSign * 0.22, floatY, c.mesh.userData.baseZ);
         c.line.geometry.setFromPoints([c.startPt, c.elbowPt, endPt]);
       });
     });
 
-    // Inter-agent Energy Beam
     if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
       const fromRig = agentRigs.get(state.activeRelayBeam.fromId);
       const toRig = agentRigs.get(state.activeRelayBeam.toId);
