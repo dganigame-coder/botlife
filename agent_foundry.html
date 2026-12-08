@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent Foundry 3D — Autonomous Multi-Agent Mesh</title>
+  <title>Agent Foundry 3D — Cybernetic Humanoid Mesh</title>
   <style>
     :root {
       --bg-dark: #060a12;
@@ -101,18 +101,18 @@
     main {
       flex: 1;
       display: grid;
-      grid-template-columns: 1.05fr 0.95fr;
+      grid-template-columns: 1.08fr 0.92fr;
       overflow: hidden;
     }
     @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; grid-template-rows: 48% 52%; }
+      main { grid-template-columns: 1fr; grid-template-rows: 50% 50%; }
     }
 
     /* Left Pane: Multi-Agent WebGL Stage + Roster Cards + Spawn Bar */
     .stage-pane {
       position: relative;
       border-right: 1px solid var(--border);
-      background: radial-gradient(circle at 50% 42%, #111d36 0%, #050810 100%);
+      background: radial-gradient(circle at 50% 42%, #13213d 0%, #050810 100%);
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -120,7 +120,7 @@
     #webgl-container {
       flex: 1;
       width: 100%;
-      min-height: 200px;
+      min-height: 220px;
       position: relative;
       cursor: grab;
     }
@@ -261,6 +261,7 @@
       flex-direction: column;
       background: var(--bg-panel);
       overflow: hidden;
+      position: relative;
     }
     .tabs-bar {
       display: flex;
@@ -293,6 +294,22 @@
       box-shadow: 0 -2px 10px var(--accent-glow);
     }
     .tab.asleep { opacity: 0.65; }
+    .tab-add-btn {
+      padding: 5px 10px;
+      margin-bottom: 3px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .tab-add-btn:hover {
+      background: var(--accent);
+      color: #060a12;
+    }
     .tab-dot {
       width: 8px;
       height: 8px;
@@ -304,6 +321,18 @@
       padding: 0 2px;
     }
     .tab-close:hover { opacity: 1; color: var(--danger); }
+
+    /* Inline Quick-Spawn Popover inside Right Pane */
+    .quick-spawn-drawer {
+      display: none;
+      padding: 9px 12px;
+      background: #131d31;
+      border-bottom: 1px solid var(--accent);
+      gap: 6px;
+      align-items: center;
+    }
+    .quick-spawn-drawer.open { display: flex; }
+    .quick-spawn-drawer input { flex: 1; }
 
     /* Telemetry & Quick Task Strip */
     .telemetry-bar {
@@ -394,6 +423,37 @@
     }
     .speak-replay-btn:hover { color: #fff; border-color: var(--accent); }
 
+    /* @mention Autocomplete Popup */
+    .mention-popup {
+      position: absolute;
+      bottom: 58px;
+      left: 12px;
+      right: 12px;
+      background: #131d31;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+      display: none;
+      flex-direction: column;
+      max-height: 170px;
+      overflow-y: auto;
+      z-index: 20;
+    }
+    .mention-popup.open { display: flex; }
+    .mention-item {
+      padding: 7px 12px;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(36, 50, 76, 0.5);
+    }
+    .mention-item:hover, .mention-item.active {
+      background: rgba(56, 189, 248, 0.18);
+      color: #fff;
+    }
+
     /* Chat Input */
     .chat-input-area {
       padding: 10px 12px;
@@ -425,7 +485,7 @@
     <span>◆ AGENT FOUNDRY 3D</span>
   </div>
   <div class="api-controls">
-    <input type="password" id="apiKeyInput" placeholder="Gemini API Key..." size="18" />
+    <input type="password" id="apiKeyInput" placeholder="Gemini API Key..." size="16" />
     <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
       <input type="checkbox" id="persistKeyChk" /> Save Key
     </label>
@@ -435,21 +495,23 @@
       <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
       <option value="gemini-4-argon">gemini-4-argon (Reasoning)</option>
     </select>
-    <button id="autoMeshBtn" class="active-toggle" title="Allow agents to autonomously message & delegate tasks to each other">🔗 Agent Mesh: ON</button>
+    <button id="autoMeshBtn" class="active-toggle" title="Allow agents to collaborate & spawn new specialists dynamically">🔗 Auto-Spawn: ON</button>
     <button id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
     <button id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
+    <button id="importBtn" title="Restore saved agents & histories from JSON">Import</button>
+    <input type="file" id="importFileInput" accept=".json" style="display:none" />
   </div>
 </header>
 
 <main>
-  <!-- Left Half: Multi-Agent WebGL Stage + Roster Cards + Spawn Bar -->
+  <!-- Left Half: Cybernetic Humanoid 3D Stage + Roster Cards + Spawn Bar -->
   <section class="stage-pane">
     <div id="webgl-container"></div>
     <div class="agent-hud">
       <div class="hud-badge">
         <h2 id="hudName">Architect Prime</h2>
         <p id="hudRole">System Architect • Modular design & APIs</p>
-        <div class="hud-hint">Agents can talk directly to each other • Click any 3D agent to focus</div>
+        <div class="hud-hint" id="saveStatus">● Saved locally • Click any android to focus</div>
       </div>
       <div class="status-pill" id="hudStatus">IDLE</div>
     </div>
@@ -458,14 +520,22 @@
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'QA Tester')..." required />
+      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'Astrophysicist')..." required />
       <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
     </form>
   </section>
 
-  <!-- Right Half: Tabbed Conversations & Task Dispatch -->
+  <!-- Right Half: Tabbed Conversations, Quick-Spawn Drawer & Task Dispatch -->
   <section class="chat-pane">
     <div class="tabs-bar" id="tabsBar"></div>
+
+    <!-- Inline Right-Side Quick-Spawn Drawer -->
+    <form class="quick-spawn-drawer" id="quickSpawnForm">
+      <input type="text" id="quickRoleInput" placeholder="New agent role (e.g., 'SQL Optimizer', 'UI Designer')..." required />
+      <button type="submit" class="primary" id="quickSpawnBtn">Spawn Here</button>
+      <button type="button" id="closeQuickSpawnBtn">Cancel</button>
+    </form>
+
     <div class="telemetry-bar">
       <span>Saved Agents: <b id="agentCountBadge">1</b></span>
       <span>Window: <b id="ctxCount">0/6 msgs</b></span>
@@ -479,13 +549,17 @@
 
     <!-- Direct Task Assignment Bar -->
     <form class="task-bar" id="taskForm">
-      <input type="text" id="taskInput" placeholder="Assign task (or type '@AgentName task' to route directly)..." required />
+      <input type="text" id="taskInput" placeholder="Assign task (or '@AgentName task', or '/spawn Role task')..." required />
       <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign Task</button>
     </form>
 
     <div class="messages" id="messagesContainer"></div>
+
+    <!-- @Mention Autocomplete Menu -->
+    <div class="mention-popup" id="mentionPopup"></div>
+
     <form class="chat-input-area" id="chatForm">
-      <textarea id="chatInput" placeholder="Ask active agent to discuss or collaborate with other agents (e.g., 'Ask Security Auditor to review this')..." required></textarea>
+      <textarea id="chatInput" placeholder="Chat, type '@AgentName' to route, '/spawn Role' to raise inline, or ask active agent to hire a specialist..." required></textarea>
       <button type="submit" class="primary" id="sendBtn">Send</button>
     </form>
   </section>
@@ -507,9 +581,9 @@
   // ==========================================
   // 1. PERSISTENT STATE, STORAGE & VOICE CONFIG
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v3';
+  const STORAGE_KEY = 'gemini_foundry_agents_v5';
   const MAX_HISTORY_TURNS = 6;
-  const MAX_DELEGATION_HOPS = 2; // Prevents infinite agent-to-agent loops & keeps token cost bounded
+  const MAX_DELEGATION_HOPS = 2;
 
   const ARCHETYPE_VOICE_PROFILES = {
     architect: { pitch: 0.95, rate: 1.04 },
@@ -526,14 +600,14 @@
       role: 'System Architect',
       specialty: 'Modular design, APIs, and scalable infrastructure',
       archetype: 'architect',
-      primaryColor: '#38bdf8',
-      secondaryColor: '#818cf8',
+      primaryColor: '#56b4f9',
+      secondaryColor: '#38f2ff',
       symbolCount: 4,
       sleeping: false,
       status: 'IDLE',
       systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Give concise, high-signal, modular technical answers without fluff.',
       history: [
-        { role: 'model', text: 'Architect Prime online. Inter-agent Mesh is active—raise additional agents on the left and ask me to collaborate with them directly, or use @AgentName to route tasks.' }
+        { role: 'model', text: 'Architect Prime online. Raise additional android specialists via "+ New Agent", "/spawn Role", or the bottom-left bar—all progress saves automatically.' }
       ]
     }
   ];
@@ -573,10 +647,11 @@
     voiceEnabled: true,
     agentMeshEnabled: true,
     speechEnergy: 0.0,
-    activeRelayBeam: null, // { fromId, toId, color, expiresAt }
+    activeRelayBeam: null,
     agents: restored.agents
   };
 
+  const saveStatusEl = document.getElementById('saveStatus');
   function persistAgents() {
     try {
       const serializable = state.agents.map(a => ({
@@ -588,6 +663,9 @@
         activeAgentId: state.activeAgentId,
         totalTokens: state.totalTokens
       }));
+      if (saveStatusEl) {
+        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Click any android to focus`;
+      }
     } catch (e) {
       console.warn('Local storage save failed:', e);
     }
@@ -624,7 +702,7 @@
   modelSelect.addEventListener('change', (e) => state.model = e.target.value);
 
   // ==========================================
-  // 2. WEB SPEECH API TTS + VISOR ENVELOPE SYNC
+  // 2. WEB SPEECH API TTS + MOUTH/CORE SYNC
   // ==========================================
   let availableVoices = [];
   function loadVoices() {
@@ -639,7 +717,7 @@
 
   function cleanTextForSpeech(raw) {
     return raw
-      .replace(/\[\[DELEGATE:[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(DELEGATE|SPAWN):[\s\S]*?\]\]/g, '')
       .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/[*#_~>\[\]]/g, '')
@@ -718,7 +796,7 @@
   const autoMeshBtn = document.getElementById('autoMeshBtn');
   autoMeshBtn.addEventListener('click', () => {
     state.agentMeshEnabled = !state.agentMeshEnabled;
-    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Agent Mesh: ON' : '⛓️‍💥 Agent Mesh: OFF';
+    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Auto-Spawn: ON' : '⛓️‍💥 Auto-Spawn: OFF';
     autoMeshBtn.classList.toggle('active-toggle', state.agentMeshEnabled);
   });
 
@@ -775,29 +853,35 @@
 
   async function generateAgentBlueprint(rolePrompt) {
     if (!state.apiKey) {
-      const colors = ['#38bdf8', '#10b981', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6'];
-      const p = colors[state.agents.length % colors.length];
+      const palettes = [
+        { p: '#56b4f9', s: '#38f2ff' },
+        { p: '#cbd5e1', s: '#fbbf24' },
+        { p: '#34d399', s: '#6ee7b7' },
+        { p: '#a78bfa', s: '#f472b6' },
+        { p: '#60a5fa', s: '#fcd34d' }
+      ];
+      const pal = palettes[state.agents.length % palettes.length];
       return {
         name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Custom Agent',
         role: rolePrompt,
         specialty: `Specialized assistant for ${rolePrompt}`,
         archetype: pickArchetypeFromText(rolePrompt),
-        primaryColor: p,
-        secondaryColor: '#e2e8f0',
-        symbolCount: 4 + (state.agents.length % 3),
+        primaryColor: pal.p,
+        secondaryColor: pal.s,
+        symbolCount: 4,
         systemPrompt: `You are an expert ${rolePrompt}. Provide direct, accurate, token-efficient responses.`
       };
     }
 
     const schemaPrompt = `Create a compact JSON profile for an AI agent with role: "${rolePrompt}".
 Return ONLY valid JSON with keys:
-- "name": short 2-word unique agent title (no special brackets)
+- "name": short 2-word unique agent title
 - "role": clean role label
 - "specialty": 6-word summary
 - "archetype": one of ["coder", "architect", "analyst", "creative", "guardian"]
-- "primaryColor": vibrant hex color matching the role
-- "secondaryColor": contrasting hex accent
-- "symbolCount": integer 3 to 6
+- "primaryColor": sleek ceramic/metallic armor hex color (e.g., "#56b4f9", "#cbd5e1", "#34d399", "#a78bfa")
+- "secondaryColor": luminous eye & circuit glow hex color (e.g., "#38f2ff", "#fbbf24", "#6ee7b7")
+- "symbolCount": integer 4 to 6
 - "systemPrompt": concise 2-sentence system instruction enforcing brevity and domain expertise.`;
 
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
@@ -824,29 +908,66 @@ Return ONLY valid JSON with keys:
 
   function pickArchetypeFromText(txt) {
     const t = txt.toLowerCase();
-    if (/(code|dev|program|software|web|engineer)/.test(t)) return 'coder';
-    if (/(data|science|math|research|bio|astro|analy)/.test(t)) return 'analyst';
-    if (/(art|write|design|music|story|creative)/.test(t)) return 'creative';
+    if (/(code|dev|program|software|web|engineer|sql|frontend|backend)/.test(t)) return 'coder';
+    if (/(data|science|math|research|bio|astro|analy|qa|test)/.test(t)) return 'analyst';
+    if (/(art|write|design|music|story|creative|ui|ux)/.test(t)) return 'creative';
     if (/(sec|guard|medic|ops|audit|protect)/.test(t)) return 'guardian';
     return 'architect';
   }
 
-  // Build compact roster awareness so agents know they are NOT isolated
+  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true } = {}) {
+    const bp = await generateAgentBlueprint(roleText);
+    const greeting = `${bp.name} online and linked to the agent mesh. Ready for ${bp.role} tasks.`;
+    const newAgent = {
+      id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      name: bp.name || 'Specialist',
+      role: bp.role || roleText,
+      specialty: bp.specialty || roleText,
+      archetype: bp.archetype || 'architect',
+      primaryColor: bp.primaryColor || '#56b4f9',
+      secondaryColor: bp.secondaryColor || '#38f2ff',
+      symbolCount: bp.symbolCount || 4,
+      sleeping: false,
+      status: 'IDLE',
+      systemPrompt: bp.systemPrompt || `You are a ${roleText}.`,
+      history: [{ role: 'model', text: greeting }]
+    };
+
+    state.agents.push(newAgent);
+    persistAgents();
+    renderTabs();
+    renderRoster();
+    syncStageRigs();
+
+    if (autoSwitch) {
+      switchAgent(newAgent.id);
+      if (speakGreeting) speakText(greeting, newAgent);
+    }
+    return newAgent;
+  }
+
   function buildRosterSystemInstruction(agent) {
     const peers = state.agents.filter(a => a.id !== agent.id);
     let meshInstructions = '';
-    if (state.agentMeshEnabled && peers.length > 0) {
-      const peerList = peers.map(p => `- "${p.name}" (${p.role}: ${p.specialty})`).join('\n');
+    if (state.agentMeshEnabled) {
+      const peerList = peers.length > 0
+        ? peers.map(p => `- "${p.name}" (${p.role}: ${p.specialty})`).join('\n')
+        : '(None yet — you can dynamically spawn new agents!)';
+
       meshInstructions = `
 
-[AUTONOMOUS INTER-AGENT MESH ACTIVE]
-You are connected directly to other specialized AI agents in this workspace. Do NOT tell the user to copy-paste or act as a manual bridge.
-Available peer agents:
+[AUTONOMOUS AGENT MESH & DYNAMIC SPAWNING]
+You are part of a live multi-agent 3D workspace. You can collaborate with existing agents OR dynamically spawn new specialist agents on the fly.
+Existing peer agents:
 ${peerList}
 
-To ask a peer agent for input, review, or a sub-task, output this exact tag on its own line:
+1. To ask an existing peer agent for input or review, output this exact tag on its own line:
 [[DELEGATE: ExactPeerName | concise task or question]]
-After the peer responds, their output will be returned to you automatically so you can complete your answer.`;
+
+2. If the user asks to create/raise a new specialist OR a task requires a specialized role not listed above, output this exact tag on its own line to dynamically spawn that agent and assign them the sub-task:
+[[SPAWN: New Role Title | concise task or question]]
+
+When you emit DELEGATE or SPAWN, the system executes it automatically and feeds the result back to you so you can present a unified final response.`;
     }
     return `${agent.systemPrompt} Be direct, structured, and concise to minimize token usage.${meshInstructions}`;
   }
@@ -920,51 +1041,60 @@ After the peer responds, their output will be returned to you automatically so y
     return fullText;
   }
 
-  // Fuzzy match agent by name or role
   function findAgentByQuery(nameQuery) {
     const q = nameQuery.trim().toLowerCase();
     return (
       state.agents.find(a => a.name.toLowerCase() === q) ||
+      state.agents.find(a => a.name.toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, '')) ||
       state.agents.find(a => a.name.toLowerCase().includes(q)) ||
       state.agents.find(a => a.role.toLowerCase().includes(q))
     );
   }
 
   // ==========================================
-  // 4. MULTI-AGENT 3D STAGE, BEAM & GLSL SHADERS
+  // 4. CYBERNETIC HUMANOID BUST + CIRCUIT SHADER + FLOATING ROLE CARDS
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
-  camera.position.set(0, 1.35, 6.4);
+  const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(0, 0.85, 5.6);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
   controls.enablePan = false;
-  controls.minDistance = 3.5;
-  controls.maxDistance = 12;
-  controls.target.set(0, 0.1, 0);
+  controls.minDistance = 3.2;
+  controls.maxDistance = 11;
+  controls.target.set(0, 0.05, 0);
 
-  // Lighting
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
-  keyLight.position.set(4, 7, 5);
+  // Studio Three-Point + Volumetric Rim Lighting
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  keyLight.position.set(3.5, 6, 5);
   scene.add(keyLight);
-  const rimLight = new THREE.PointLight(0x38bdf8, 2.5, 16);
-  rimLight.position.set(0, 2, 2);
+
+  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
+  fillLight.position.set(-4, 2, 3);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 16);
+  rimLight.position.set(0, 2.2, -2.5);
   scene.add(rimLight);
 
-  // Stage Floor Grid
-  const grid = new THREE.GridHelper(16, 32, 0x1e293b, 0x0a111f);
-  grid.position.y = -1.55;
-  scene.add(grid);
+  // Perspective Luminous Circuit Floor (inspired by Reference 2)
+  const floorGroup = new THREE.Group();
+  floorGroup.position.y = -1.65;
+  const grid = new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528);
+  floorGroup.add(grid);
+  scene.add(floorGroup);
 
-  // Inter-agent Energy Link Beam (visualizes live agent-to-agent communication)
+  // Inter-agent Energy Link Beam
   const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const linkMat = new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.0 });
   const linkLine = new THREE.Line(linkGeo, linkMat);
@@ -984,88 +1114,326 @@ After the peer responds, their output will be returned to you automatically so y
     };
   }
 
-  // GLSL Shader 1: Holographic Fresnel + Sleep Dimming
-  const holoVertexShader = /* glsl */ `
-    varying vec3 vNormalW;
-    varying vec3 vViewDir;
-    varying vec3 vLocalPos;
-    uniform float uTime;
-    uniform float uPulse;
-    uniform float uSleep;
+  // Procedural Canvas Texture: Glowing PCB Circuit Traces & Chest Core Matrix
+  function createCircuitOverlayTexture(glowHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
 
-    void main() {
-      vLocalPos = position;
-      float amp = mix(0.016, 0.003, uSleep);
-      vec3 displaced = position + normal * (sin(uTime * 3.0 + position.y * 5.0) * amp * (1.0 + uPulse * 1.5));
-      vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
-      vNormalW = normalize(mat3(modelMatrix) * normal);
-      vViewDir = normalize(cameraPosition - worldPos.xyz);
-      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    ctx.clearRect(0, 0, 512, 512);
+    ctx.strokeStyle = glowHex;
+    ctx.fillStyle = glowHex;
+    ctx.shadowColor = glowHex;
+    ctx.shadowBlur = 10;
+
+    // Draw orthogonal & 45-degree circuit trace lines
+    ctx.lineWidth = 2.2;
+    for (let i = 0; i < 28; i++) {
+      const startX = (i * 37) % 512;
+      let x = startX;
+      let y = 512;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      for (let seg = 0; seg < 5; seg++) {
+        y -= 45 + ((i * 19 + seg * 31) % 65);
+        ctx.lineTo(x, y);
+        const shift = ((i + seg) % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 10);
+        x = (x + shift + 512) % 512;
+        y -= 18;
+        ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Circuit node ring
+      ctx.beginPath();
+      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+      ctx.fill();
     }
-  `;
 
-  const holoFragmentShader = /* glsl */ `
-    varying vec3 vNormalW;
-    varying vec3 vViewDir;
-    varying vec3 vLocalPos;
-    uniform vec3 uPrimaryColor;
-    uniform vec3 uSecondaryColor;
-    uniform float uTime;
-    uniform float uPulse;
-    uniform float uAlphaBase;
-    uniform float uSleep;
+    // Concentric chest reactor ring in center
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(256, 280, 44, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(256, 280, 26, 0, Math.PI * 2);
+    ctx.stroke();
 
-    void main() {
-      float ndotv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
-      float fresnel = pow(1.0 - ndotv, 2.3);
-      float scan = 0.86 + 0.14 * sin(vLocalPos.y * 30.0 - uTime * 4.5);
-      float wave = smoothstep(0.4, 1.0, sin(vLocalPos.y * 4.0 - uTime * 2.5));
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
 
-      vec3 activeCol = mix(uPrimaryColor * 0.45, uSecondaryColor, fresnel + wave * 0.25);
-      vec3 sleepCol = vec3(0.28, 0.34, 0.45);
-      vec3 baseCol = mix(activeCol, sleepCol, uSleep * 0.78);
+  // Procedural Canvas Texture for Floating Luminous Role Icon Cards (Reference 2)
+  function createRoleSymbolCardTexture(archetype, symbolIndex, primaryHex, glowHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 256;
+    const ctx = canvas.getContext('2d');
 
-      vec3 rimGlow = mix(uSecondaryColor, sleepCol, uSleep) * fresnel * (1.3 + uPulse * 1.8) * (1.0 - uSleep * 0.65);
-      vec3 finalColor = (baseCol + rimGlow) * scan;
+    // Translucent dark glass interior
+    ctx.fillStyle = 'rgba(10, 18, 34, 0.78)';
+    roundRect(ctx, 18, 18, 220, 220, 34);
+    ctx.fill();
 
-      float alpha = clamp((uAlphaBase + fresnel * 0.65 + uPulse * 0.15) * (1.0 - uSleep * 0.35), 0.12, 0.96);
-      gl_FragColor = vec4(finalColor, alpha);
+    // Luminous golden-cyan double frame (inspired by Reference 2)
+    ctx.strokeStyle = '#fde68a';
+    ctx.shadowColor = glowHex;
+    ctx.shadowBlur = 18;
+    ctx.lineWidth = 6;
+    roundRect(ctx, 18, 18, 220, 220, 34);
+    ctx.stroke();
+
+    ctx.strokeStyle = glowHex;
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, 28, 28, 200, 200, 26);
+    ctx.stroke();
+
+    // Draw crisp role-specific icon inside the card
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.strokeStyle = '#ffffff';
+    ctx.fillStyle = '#ffffff';
+    ctx.shadowColor = glowHex;
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 7;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    const variant = symbolIndex % 4;
+    if (archetype === 'coder') {
+      if (variant === 0) {
+        // Code brackets < / >
+        ctx.beginPath();
+        ctx.moveTo(-26, -24); ctx.lineTo(-52, 0); ctx.lineTo(-26, 24);
+        ctx.moveTo(26, -24); ctx.lineTo(52, 0); ctx.lineTo(26, 24);
+        ctx.moveTo(10, -30); ctx.lineTo(-10, 30);
+        ctx.stroke();
+      } else if (variant === 1) {
+        // Terminal window
+        roundRect(ctx, -48, -36, 96, 72, 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-48, -14); ctx.lineTo(48, -14); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-28, 4); ctx.lineTo(-14, 14); ctx.lineTo(-28, 24); ctx.stroke();
+      } else if (variant === 2) {
+        // CPU microchip
+        ctx.strokeRect(-30, -30, 60, 60);
+        ctx.fillRect(-14, -14, 28, 28);
+        for (let p = -18; p <= 18; p += 18) {
+          ctx.beginPath();
+          ctx.moveTo(p, -30); ctx.lineTo(p, -46);
+          ctx.moveTo(p, 30); ctx.lineTo(p, 46);
+          ctx.moveTo(-30, p); ctx.lineTo(-46, p);
+          ctx.moveTo(30, p); ctx.lineTo(46, p);
+          ctx.stroke();
+        }
+      } else {
+        // Git branch node
+        ctx.beginPath(); ctx.arc(-22, -26, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(-22, 26, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(24, 0, 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-22, -16); ctx.lineTo(-22, 16); ctx.moveTo(-22, 0); ctx.lineTo(14, 0); ctx.stroke();
+      }
+    } else if (archetype === 'analyst') {
+      if (variant === 0) {
+        // Orbital atom / data core
+        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, -Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
+      } else if (variant === 1) {
+        // Bar analytics chart
+        ctx.fillRect(-40, 6, 18, 34);
+        ctx.fillRect(-9, -18, 18, 58);
+        ctx.fillRect(22, -38, 18, 78);
+      } else if (variant === 2) {
+        // Neural radar target
+        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Waveform pulse
+        ctx.beginPath();
+        ctx.moveTo(-50, 0); ctx.lineTo(-24, 0); ctx.lineTo(-10, -34); ctx.lineTo(10, 34); ctx.lineTo(24, 0); ctx.lineTo(50, 0);
+        ctx.stroke();
+      }
+    } else if (archetype === 'guardian') {
+      if (variant === 0) {
+        // Security shield
+        ctx.beginPath();
+        ctx.moveTo(0, -46); ctx.lineTo(40, -28); ctx.lineTo(34, 14); ctx.quadraticCurveTo(0, 46, 0, 48);
+        ctx.quadraticCurveTo(0, 46, -34, 14); ctx.lineTo(-40, -28); ctx.closePath();
+        ctx.stroke();
+      } else if (variant === 1) {
+        // Padlock
+        roundRect(ctx, -32, -6, 64, 48, 8); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, -6, 20, Math.PI, 0); ctx.stroke();
+      } else if (variant === 2) {
+        // Scan eye
+        ctx.beginPath(); ctx.moveTo(-48, 0); ctx.quadraticCurveTo(0, -36, 48, 0); ctx.quadraticCurveTo(0, 36, -48, 0); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Hexagon core
+        ctx.beginPath();
+        for (let k = 0; k < 6; k++) {
+          const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
+          const px = Math.cos(a) * 44, py = Math.sin(a) * 44;
+          k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+        }
+        ctx.closePath(); ctx.stroke();
+      }
+    } else if (archetype === 'creative') {
+      if (variant === 0) {
+        // Sparkle star
+        ctx.beginPath();
+        ctx.moveTo(0, -48); ctx.quadraticCurveTo(0, 0, 48, 0);
+        ctx.quadraticCurveTo(0, 0, 0, 48); ctx.quadraticCurveTo(0, 0, -48, 0);
+        ctx.quadraticCurveTo(0, 0, 0, -48); ctx.fill();
+      } else if (variant === 1) {
+        // Golden spiral rings
+        ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 1.5); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 22, Math.PI * 0.5, Math.PI * 2); ctx.stroke();
+      } else if (variant === 2) {
+        // Bezier pen nib
+        ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(28, 12); ctx.lineTo(0, 42); ctx.lineTo(-28, 12); ctx.closePath(); ctx.stroke();
+      } else {
+        // Layered diamond
+        ctx.strokeRect(-28, -28, 56, 56);
+        ctx.rotate(Math.PI / 4);
+        ctx.strokeRect(-28, -28, 56, 56);
+      }
+    } else {
+      // Architect / Default (Human-Agent Node, Blueprint Grid, Cube, Hub)
+      if (variant === 0) {
+        // Humanoid silhouette node (matches Reference 2 right-middle card)
+        ctx.beginPath(); ctx.arc(0, -32, 13, 0, Math.PI * 2); ctx.fill();
+        roundRect(ctx, -22, -12, 44, 52, 12); ctx.fill();
+      } else if (variant === 1) {
+        // Isometric blueprint cube
+        ctx.beginPath();
+        ctx.moveTo(0, -44); ctx.lineTo(38, -22); ctx.lineTo(38, 22); ctx.lineTo(0, 44); ctx.lineTo(-38, 22); ctx.lineTo(-38, -22); ctx.closePath();
+        ctx.moveTo(0, -44); ctx.lineTo(0, 0); ctx.lineTo(38, -22);
+        ctx.moveTo(0, 0); ctx.lineTo(-38, -22);
+        ctx.stroke();
+      } else if (variant === 2) {
+        // Concentric arc relay (matches Reference 2 left-upper card)
+        ctx.beginPath(); ctx.arc(0, 0, 42, -Math.PI * 0.7, Math.PI * 0.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI * 0.3, Math.PI * 1.7); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
+      } else {
+        // Agent portrait badge (matches Reference 2 top-left card)
+        ctx.beginPath(); ctx.arc(0, -16, 18, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, 32, 32, Math.PI, 0); ctx.stroke();
+      }
     }
-  `;
+    ctx.restore();
 
-  // GLSL Shader 2: Voice-Synced Optical Visor
-  const visorVertexShader = /* glsl */ `
-    varying vec2 vUv;
-    void main() {
-      vUv = uv;
-      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Sculpted Humanoid Head & Torso Geometry Builder
+  function buildSculptedHeadGeometry() {
+    const geo = new THREE.SphereGeometry(0.42, 48, 48);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      // Elongate cranium vertically and narrow width slightly for human proportions
+      v.y *= 1.26;
+      v.x *= 0.86;
+      v.z *= 0.94;
+
+      // Taper lower half into refined jawline and chin
+      if (v.y < 0) {
+        const jawT = Math.min(1, Math.abs(v.y) / 0.53);
+        v.x *= (1.0 - jawT * 0.36);
+        if (v.z > 0) {
+          v.z *= (1.0 - jawT * 0.14);
+        } else {
+          // Tuck back of neck/occiput
+          v.z *= (1.0 - jawT * 0.42);
+        }
+      }
+
+      // Subtle brow ridge & eye socket recess on front face
+      if (v.z > 0.22) {
+        // Brow ridge
+        if (v.y > 0.06 && v.y < 0.16 && Math.abs(v.x) < 0.24) {
+          v.z += 0.022 * Math.cos((v.x / 0.24) * Math.PI * 0.5);
+        }
+        // Eye sockets
+        const eyeDistL = Math.hypot((v.x + 0.135) * 1.2, (v.y - 0.02) * 2.1);
+        const eyeDistR = Math.hypot((v.x - 0.135) * 1.2, (v.y - 0.02) * 2.1);
+        if (eyeDistL < 0.14) v.z -= (0.14 - eyeDistL) * 0.26;
+        if (eyeDistR < 0.14) v.z -= (0.14 - eyeDistR) * 0.26;
+
+        // Sculpted nose bridge & tip
+        if (Math.abs(v.x) < 0.065 && v.y < 0.06 && v.y > -0.17) {
+          const noseProfile = Math.sin(((0.06 - v.y) / 0.23) * Math.PI);
+          const widthFalloff = Math.cos((v.x / 0.065) * Math.PI * 0.5);
+          v.z += 0.058 * noseProfile * widthFalloff;
+        }
+
+        // Subtle lips contour
+        if (Math.abs(v.x) < 0.11 && v.y < -0.21 && v.y > -0.30) {
+          const lipWave = Math.sin(((v.y + 0.30) / 0.09) * Math.PI);
+          v.z += 0.022 * lipWave * Math.cos((v.x / 0.11) * Math.PI * 0.5);
+        }
+      }
+
+      pos.setXYZ(i, v.x, v.y, v.z);
     }
-  `;
+    geo.computeVertexNormals();
+    return geo;
+  }
 
-  const visorFragmentShader = /* glsl */ `
-    varying vec2 vUv;
-    uniform vec3 uGlowColor;
-    uniform float uTime;
-    uniform float uSpeechAmp;
-    uniform float uSleep;
+  function buildSculptedChestArmorGeometry() {
+    const geo = new THREE.CylinderGeometry(0.62, 0.44, 0.92, 48, 24, false);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
 
-    void main() {
-      vec2 p = vUv * 2.0 - 1.0;
-      float freq1 = sin(p.x * 10.0 + uTime * 18.0);
-      float freq2 = cos(p.x * 22.0 - uTime * 26.0);
-      float envelope = (1.0 - p.x * p.x);
-      float waveY = (freq1 * 0.6 + freq2 * 0.4) * uSpeechAmp * 0.65 * envelope * (1.0 - uSleep);
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      // Flatten depth for anatomical chest silhouette
+      v.z *= 0.62;
 
-      float dist = abs(p.y - waveY);
-      float coreLine = smoothstep(0.24 + uSpeechAmp * 0.18, 0.02, dist);
-      float outerGlow = smoothstep(0.95, 0.0, dist) * 0.55;
+      // Broaden upper shoulders, taper waist
+      const normY = (v.y + 0.46) / 0.92; // 0 at waist, 1 at collarbone
+      const shoulderFlare = 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.36;
+      v.x *= shoulderFlare;
 
-      vec3 col = mix(uGlowColor, vec3(1.0), coreLine * 0.85);
-      col = mix(col, vec3(0.25, 0.32, 0.42), uSleep * 0.85);
-      float alpha = clamp((coreLine + outerGlow) * (1.0 - uSleep * 0.6), 0.15, 1.0);
-      gl_FragColor = vec4(col * (1.15 + uSpeechAmp * 1.1), alpha);
+      // Sculpted pectoral chest curve on front
+      if (v.z > 0 && normY > 0.25 && normY < 0.92) {
+        const pecBulge = Math.sin(((normY - 0.25) / 0.67) * Math.PI) * 0.08;
+        v.z += pecBulge * Math.cos(Math.min(1, Math.abs(v.x) / 0.65) * Math.PI * 0.5);
+      }
+
+      // Collarbone scoop
+      if (normY > 0.88 && Math.abs(v.x) < 0.25 && v.z > 0) {
+        v.y -= 0.07 * Math.cos((v.x / 0.25) * Math.PI * 0.5);
+      }
+
+      pos.setXYZ(i, v.x, v.y, v.z);
     }
-  `;
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const sharedHeadGeo = buildSculptedHeadGeometry();
+  const sharedChestGeo = buildSculptedChestArmorGeometry();
 
   const agentRigs = new Map();
   const stageGroup = new THREE.Group();
@@ -1075,143 +1443,246 @@ After the peer responds, their output will be returned to you automatically so y
     const group = new THREE.Group();
     group.userData = { agentId: agent.id };
 
-    const pColor = new THREE.Color(agent.primaryColor || '#38bdf8');
-    const sColor = new THREE.Color(agent.secondaryColor || '#818cf8');
+    const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
+    const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
+    const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
 
-    const coreUniforms = {
-      uPrimaryColor: { value: pColor },
-      uSecondaryColor: { value: sColor },
-      uTime: { value: 0 },
-      uPulse: { value: 0 },
-      uAlphaBase: { value: 0.78 },
-      uSleep: { value: agent.sleeping ? 1.0 : 0.0 }
-    };
-
-    const shellUniforms = {
-      uPrimaryColor: { value: sColor },
-      uSecondaryColor: { value: pColor },
-      uTime: { value: 0 },
-      uPulse: { value: 0 },
-      uAlphaBase: { value: 0.14 },
-      uSleep: { value: agent.sleeping ? 1.0 : 0.0 }
-    };
-
-    const coreMat = new THREE.ShaderMaterial({
-      vertexShader: holoVertexShader,
-      fragmentShader: holoFragmentShader,
-      uniforms: coreUniforms,
-      transparent: true
+    // Glossy Ceramic / Metallic Armor Material (matches Reference 1 sleek finish)
+    const armorMat = new THREE.MeshPhysicalMaterial({
+      color: pColor,
+      metalness: 0.22,
+      roughness: 0.18,
+      clearcoat: 1.0,
+      clearcoatRoughness: 0.12,
+      reflectivity: 0.9
     });
 
-    const shellMat = new THREE.ShaderMaterial({
-      vertexShader: holoVertexShader,
-      fragmentShader: holoFragmentShader,
-      uniforms: shellUniforms,
+    // Dark Carbon-Titanium Mechanical Under-Frame (neck cables, joints, waist)
+    const darkFrameMat = new THREE.MeshStandardMaterial({
+      color: 0x111827,
+      metalness: 0.78,
+      roughness: 0.32
+    });
+
+    // Glowing Circuit Trace Overlay Material (matches Reference 2 luminous PCB lines)
+    const circuitMat = new THREE.MeshBasicMaterial({
+      map: circuitTex,
       transparent: true,
+      opacity: agent.sleeping ? 0.15 : 0.78,
       blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      wireframe: true
+      depthWrite: false
     });
 
-    const symbolMat = new THREE.MeshStandardMaterial({
-      color: sColor,
-      emissive: pColor,
-      emissiveIntensity: 0.5,
-      metalness: 0.4,
-      roughness: 0.25
+    // Luminous Eye & Core Energy Material
+    const eyeGlowMat = new THREE.MeshBasicMaterial({
+      color: sColor
     });
 
-    let coreGeo;
-    switch (agent.archetype) {
-      case 'coder':
-        coreGeo = new THREE.BoxGeometry(0.95, 0.95, 0.95, 6, 6, 6);
-        break;
-      case 'analyst':
-        coreGeo = new THREE.IcosahedronGeometry(0.72, 2);
-        break;
-      case 'creative':
-        coreGeo = new THREE.TorusKnotGeometry(0.5, 0.18, 84, 14);
-        break;
-      case 'guardian':
-        coreGeo = new THREE.OctahedronGeometry(0.78, 1);
-        break;
-      default:
-        coreGeo = new THREE.DodecahedronGeometry(0.72, 1);
+    // 1. HUMANOID HEAD + EAR AUDIO PODS + GLOWING EYES + VOICE MOUTH
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.78, 0.04);
+    headPivot.userData = { agentId: agent.id };
+
+    const headMesh = new THREE.Mesh(sharedHeadGeo, armorMat);
+    headMesh.userData = { agentId: agent.id };
+    headPivot.add(headMesh);
+
+    // Subtle circuit trace shell over cranium
+    const headCircuit = new THREE.Mesh(sharedHeadGeo, circuitMat);
+    headCircuit.scale.setScalar(1.006);
+    headPivot.add(headCircuit);
+
+    // Side Ear Audio Pods (Reference 1)
+    const earGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.07, 24);
+    earGeo.rotateZ(Math.PI / 2);
+    const leftEar = new THREE.Mesh(earGeo, darkFrameMat);
+    leftEar.position.set(-0.36, 0.02, -0.02);
+    const rightEar = new THREE.Mesh(earGeo, darkFrameMat);
+    rightEar.position.set(0.36, 0.02, -0.02);
+
+    const earRingGeo = new THREE.TorusGeometry(0.085, 0.012, 10, 24);
+    earRingGeo.rotateY(Math.PI / 2);
+    const leftEarRing = new THREE.Mesh(earRingGeo, eyeGlowMat);
+    leftEarRing.position.set(-0.396, 0.02, -0.02);
+    const rightEarRing = new THREE.Mesh(earRingGeo, eyeGlowMat);
+    rightEarRing.position.set(0.396, 0.02, -0.02);
+    headPivot.add(leftEar, rightEar, leftEarRing, rightEarRing);
+
+    // Luminous Almond Eyes (Reference 1 & 2)
+    const eyeGeo = new THREE.SphereGeometry(0.046, 16, 16);
+    eyeGeo.scale.set(1.45, 0.55, 0.65);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
+    leftEye.position.set(-0.125, 0.03, 0.345);
+    leftEye.rotation.y = -0.18;
+    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
+    rightEye.position.set(0.125, 0.03, 0.345);
+    rightEye.rotation.y = 0.18;
+    headPivot.add(leftEye, rightEye);
+
+    // Voice-Synced Luminous Mouth Aperture
+    const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 12);
+    mouthGeo.rotateZ(Math.PI / 2);
+    const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
+    mouthMesh.position.set(0, -0.245, 0.345);
+    headPivot.add(mouthMesh);
+
+    group.add(headPivot);
+
+    // 2. ARTICULATED MECHANICAL NECK COLUMN & CONDUIT CABLES (Reference 1)
+    const neckGroup = new THREE.Group();
+    neckGroup.position.set(0, 0.18, -0.02);
+    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 20), darkFrameMat);
+    neckGroup.add(neckCore);
+
+    // Glowing throat node
+    const throatNode = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), eyeGlowMat);
+    throatNode.position.set(0, -0.04, 0.14);
+    neckGroup.add(throatNode);
+
+    // Side cervical cables
+    for (const side of [-1, 1]) {
+      const cableCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.18, 0.18, -0.03),
+        new THREE.Vector3(side * 0.22, 0.0, 0.03),
+        new THREE.Vector3(side * 0.19, -0.18, 0.06)
+      ]);
+      const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 12, 0.016, 8, false), darkFrameMat);
+      neckGroup.add(cableMesh);
+    }
+    group.add(neckGroup);
+
+    // 3. SCULPTED CHEST ARMOR + HOLOGRAPHIC CHEST REACTOR CORE (Reference 1 & 2)
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, -0.45, 0);
+    torsoGroup.userData = { agentId: agent.id };
+
+    const chestMesh = new THREE.Mesh(sharedChestGeo, armorMat);
+    chestMesh.userData = { agentId: agent.id };
+    torsoGroup.add(chestMesh);
+
+    const chestCircuit = new THREE.Mesh(sharedChestGeo, circuitMat);
+    chestCircuit.scale.setScalar(1.008);
+    torsoGroup.add(chestCircuit);
+
+    // Glowing Chest Reactor Core & Halo
+    const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), eyeGlowMat);
+    coreDisc.rotation.x = Math.PI / 2;
+    coreDisc.position.set(0, 0.06, 0.38);
+
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 32), eyeGlowMat);
+    coreRing.position.set(0, 0.06, 0.385);
+    torsoGroup.add(coreDisc, coreRing);
+
+    // Mechanical Abdomen / Waist Core
+    const waistMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.34, 24), darkFrameMat);
+    waistMesh.position.set(0, -0.58, -0.02);
+    torsoGroup.add(waistMesh);
+
+    // 4. SHOULDER PAULDRONS & MECHANICAL UPPER ARMS (Reference 1)
+    for (const side of [-1, 1]) {
+      const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), darkFrameMat);
+      shoulderJoint.position.set(side * 0.68, 0.26, -0.02);
+
+      const pauldronGeo = new THREE.SphereGeometry(0.24, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62);
+      const pauldron = new THREE.Mesh(pauldronGeo, armorMat);
+      pauldron.position.set(side * 0.76, 0.28, -0.02);
+      pauldron.rotation.z = -side * 0.42;
+
+      const bicepStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.46, 16), darkFrameMat);
+      bicepStrut.position.set(side * 0.80, -0.06, -0.02);
+      bicepStrut.rotation.z = side * 0.08;
+
+      const armArmor = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.32, 20), armorMat);
+      armArmor.position.set(side * 0.81, -0.12, 0.01);
+      armArmor.rotation.z = side * 0.08;
+
+      torsoGroup.add(shoulderJoint, pauldron, bicepStrut, armArmor);
     }
 
-    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
-    const shellMesh = new THREE.Mesh(coreGeo, shellMat);
-    shellMesh.scale.setScalar(1.22);
-    coreMesh.userData = { agentId: agent.id };
-    shellMesh.userData = { agentId: agent.id };
-    group.add(coreMesh, shellMesh);
+    group.add(torsoGroup);
 
-    const visorUniforms = {
-      uGlowColor: { value: sColor.clone().lerp(new THREE.Color('#ffffff'), 0.45) },
-      uTime: { value: 0 },
-      uSpeechAmp: { value: 0.05 },
-      uSleep: { value: agent.sleeping ? 1.0 : 0.0 }
-    };
-    const visorMat = new THREE.ShaderMaterial({
-      vertexShader: visorVertexShader,
-      fragmentShader: visorFragmentShader,
-      uniforms: visorUniforms,
+    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS + CIRCUIT TRACES (Reference 2)
+    const cards = [];
+    const cardSlots = [
+      { x: -1.18, y: 0.72, z: 0.12 },
+      { x:  1.18, y: 0.72, z: 0.12 },
+      { x: -1.24, y: -0.22, z: 0.18 },
+      { x:  1.24, y: -0.22, z: 0.18 },
+      { x: -1.05, y: -0.95, z: 0.22 },
+      { x:  1.05, y: -0.95, z: 0.22 }
+    ];
+    const count = Math.min(Math.max(agent.symbolCount || 4, 4), 6);
+
+    const traceMat = new THREE.LineBasicMaterial({
+      color: sColor,
       transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      side: THREE.DoubleSide
+      opacity: agent.sleeping ? 0.12 : 0.65
     });
-    const visorGeo = new THREE.PlaneGeometry(0.74, 0.22, 12, 4);
-    const visorMesh = new THREE.Mesh(visorGeo, visorMat);
-    visorMesh.position.set(0, 0.06, 0.78);
-    group.add(visorMesh);
 
-    const pedestalGeo = new THREE.RingGeometry(0.95, 1.06, 48);
+    for (let i = 0; i < count; i++) {
+      const slot = cardSlots[i];
+      const cardTex = createRoleSymbolCardTexture(agent.archetype, i, agent.primaryColor, agent.secondaryColor || '#38f2ff');
+      const cardMat = new THREE.MeshBasicMaterial({
+        map: cardTex,
+        transparent: true,
+        opacity: agent.sleeping ? 0.28 : 0.96,
+        side: THREE.DoubleSide,
+        depthWrite: false
+      });
+      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), cardMat);
+      cardMesh.position.set(slot.x, slot.y, slot.z);
+      cardMesh.userData = {
+        agentId: agent.id,
+        baseX: slot.x,
+        baseY: slot.y,
+        baseZ: slot.z,
+        phase: i * 1.15
+      };
+
+      // Circuit trace line linking shoulder/chest to floating role card
+      const sideSign = slot.x < 0 ? -1 : 1;
+      const startPt = new THREE.Vector3(sideSign * 0.55, -0.35, 0.05);
+      const elbowPt = new THREE.Vector3(slot.x * 0.76, slot.y, slot.z * 0.5);
+      const endPt = new THREE.Vector3(slot.x - sideSign * 0.22, slot.y, slot.z);
+      const traceGeo = new THREE.BufferGeometry().setFromPoints([startPt, elbowPt, endPt]);
+      const traceLine = new THREE.Line(traceGeo, traceMat);
+
+      group.add(cardMesh, traceLine);
+      cards.push({ mesh: cardMesh, line: traceLine, elbowPt, startPt, sideSign });
+    }
+
+    // 6. HOLOGRAPHIC PEDESTAL RING
+    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 48);
     pedestalGeo.rotateX(-Math.PI / 2);
     const pedestalMat = new THREE.MeshBasicMaterial({
-      color: pColor,
+      color: sColor,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.3
+      opacity: 0.35
     });
     const pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
-    pedestalMesh.position.y = -1.45;
+    pedestalMesh.position.y = -1.58;
     group.add(pedestalMesh);
 
-    const orbiters = [];
-    const count = Math.min(Math.max(agent.symbolCount || 4, 3), 7);
-    for (let i = 0; i < count; i++) {
-      let symGeo;
-      if (agent.archetype === 'coder') symGeo = new THREE.BoxGeometry(0.18, 0.18, 0.18);
-      else if (agent.archetype === 'analyst') symGeo = new THREE.SphereGeometry(0.11, 12, 12);
-      else if (agent.archetype === 'creative') symGeo = new THREE.TorusGeometry(0.11, 0.04, 8, 18);
-      else if (agent.archetype === 'guardian') symGeo = new THREE.ConeGeometry(0.12, 0.24, 4);
-      else symGeo = new THREE.OctahedronGeometry(0.13, 0);
-
-      const orb = new THREE.Mesh(symGeo, symbolMat);
-      const angle = (i / count) * Math.PI * 2;
-      orb.userData = {
-        agentId: agent.id,
-        angle,
-        radius: 1.25,
-        speed: 0.75 + (i % 2) * 0.25,
-        yOffset: (i % 2 === 0 ? 0.2 : -0.2)
-      };
-      group.add(orb);
-      orbiters.push(orb);
-    }
-
+    group.scale.setScalar(0.01);
     stageGroup.add(group);
+
     return {
       group,
-      core: coreMesh,
-      shell: shellMesh,
-      visor: visorMesh,
+      headPivot,
+      torsoGroup,
+      leftEye,
+      rightEye,
+      mouthMesh,
+      coreDisc,
+      coreRing,
+      circuitMat,
+      eyeGlowMat,
+      traceMat,
       pedestal: pedestalMesh,
-      orbiters,
-      coreUniforms,
-      shellUniforms,
-      visorUniforms,
+      cards,
+      primaryColor: pColor,
+      secondaryColor: sColor,
       sleepLerp: agent.sleeping ? 1.0 : 0.0
     };
   }
@@ -1224,7 +1695,10 @@ After the peer responds, their output will be returned to you automatically so y
         stageGroup.remove(rig.group);
         rig.group.traverse(obj => {
           if (obj.geometry) obj.geometry.dispose();
-          if (obj.material) obj.material.dispose();
+          if (obj.material) {
+            if (obj.material.map) obj.material.map.dispose();
+            obj.material.dispose();
+          }
         });
         agentRigs.delete(id);
       }
@@ -1240,30 +1714,30 @@ After the peer responds, their output will be returned to you automatically so y
 
       const isSelected = agent.id === state.activeAgentId;
       if (total === 1) {
-        rig.targetPos = new THREE.Vector3(0, 0, 0);
+        rig.targetPos = new THREE.Vector3(0, 0.05, 0.25);
         rig.targetScale = 1.15;
       } else if (isSelected) {
-        rig.targetPos = new THREE.Vector3(0, 0.05, 1.15);
+        rig.targetPos = new THREE.Vector3(0, 0.05, 1.25);
         rig.targetScale = 1.12;
       } else {
         const others = state.agents.filter(a => a.id !== state.activeAgentId);
         const oIdx = others.findIndex(a => a.id === agent.id);
-        const span = Math.min(Math.PI * 0.75, others.length * 0.55);
+        const span = Math.min(Math.PI * 0.85, others.length * 0.58);
         const angle = others.length === 1
           ? 0
           : -span / 2 + (oIdx / (others.length - 1)) * span;
-        const radius = 2.75;
+        const radius = 2.95;
         rig.targetPos = new THREE.Vector3(
           Math.sin(angle) * radius,
-          0.1,
-          -Math.cos(angle) * 1.45 - 0.4
+          0.12,
+          -Math.cos(angle) * 1.55 - 0.55
         );
-        rig.targetScale = 0.76;
+        rig.targetScale = 0.72;
       }
     });
   }
 
-  // Raycasting: Click any 3D agent on stage
+  // Raycasting: Click any 3D android or its floating role cards on stage
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
@@ -1295,8 +1769,11 @@ After the peer responds, their output will be returned to you automatically so y
     }
   });
 
-  // Render & Shader Animation Loop
+  // Render & Animation Loop
   const clock = new THREE.Clock();
+  const dimSleepColor = new THREE.Color('#334155');
+  const whiteFlash = new THREE.Color('#ffffff');
+
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
@@ -1311,69 +1788,90 @@ After the peer responds, their output will be returned to you automatically so y
       const targetSleep = agent.sleeping ? 1.0 : 0.0;
       rig.sleepLerp += (targetSleep - rig.sleepLerp) * 0.08;
 
-      const speedMult = agent.sleeping ? 0.15 : isThinking ? 2.8 : isSpeaking ? 1.55 : 0.65;
-
+      // Smooth position & scale transition on stage
       if (rig.targetPos) {
-        const sleepDrop = rig.sleepLerp * -0.45;
-        const bob = agent.sleeping ? 0 : Math.sin(t * 2.0 + agentIdx) * 0.09;
+        const sleepDrop = rig.sleepLerp * -0.32;
+        const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + agentIdx) * 0.045;
         rig.group.position.x += (rig.targetPos.x - rig.group.position.x) * 0.08;
         rig.group.position.z += (rig.targetPos.z - rig.group.position.z) * 0.08;
-        rig.group.position.y += ((rig.targetPos.y + bob + sleepDrop) - rig.group.position.y) * 0.08;
+        rig.group.position.y += ((rig.targetPos.y + hover + sleepDrop) - rig.group.position.y) * 0.08;
       }
       if (rig.targetScale) {
-        const s = rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.08;
+        const s = rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.1;
         rig.group.scale.setScalar(s);
       }
 
-      let localSpeech = 0.04;
+      // Speech & thinking energy envelope
+      let localSpeech = 0.0;
       if (isSelected && isSpeaking) {
         const cadence = 0.45 + 0.35 * Math.abs(Math.sin(t * 11.0)) * Math.abs(Math.cos(t * 4.3));
         state.speechEnergy = Math.max(cadence, state.speechEnergy * 0.9);
         localSpeech = state.speechEnergy;
       } else if (isThinking) {
-        localSpeech = 0.25 + 0.15 * Math.sin(t * 14.0);
+        localSpeech = 0.35 + 0.25 * Math.sin(t * 12.0);
       }
 
-      const targetPulse = isThinking ? 0.9 : isSpeaking ? localSpeech : isSelected ? 0.14 : 0.04;
+      // Subtle lifelike head & torso micro-motion (Reference 1 & 2 poise)
+      if (agent.sleeping) {
+        // Head tilts downward in low-power sleep mode
+        rig.headPivot.rotation.x += (0.28 - rig.headPivot.rotation.x) * 0.06;
+        rig.headPivot.rotation.y += (0 - rig.headPivot.rotation.y) * 0.06;
+      } else {
+        const lookY = Math.sin(t * 0.9 + agentIdx * 1.7) * (isSelected ? 0.14 : 0.08);
+        const lookX = Math.cos(t * 0.7 + agentIdx) * 0.05 + (isSpeaking ? Math.sin(t * 7) * 0.03 : 0);
+        rig.headPivot.rotation.y += (lookY - rig.headPivot.rotation.y) * 0.06;
+        rig.headPivot.rotation.x += (lookX - rig.headPivot.rotation.x) * 0.06;
+      }
+      rig.torsoGroup.rotation.y = Math.sin(t * 0.6 + agentIdx) * 0.05 * (1.0 - rig.sleepLerp);
 
-      rig.coreUniforms.uTime.value = t;
-      rig.coreUniforms.uPulse.value = targetPulse;
-      rig.coreUniforms.uSleep.value = rig.sleepLerp;
+      // Luminous Eyes, Mouth & Chest Core Modulation
+      const currentGlow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
+      if (isThinking || isSpeaking) {
+        currentGlow.lerp(whiteFlash, 0.25 + localSpeech * 0.35);
+      }
+      rig.eyeGlowMat.color.copy(currentGlow);
 
-      rig.shellUniforms.uTime.value = t;
-      rig.shellUniforms.uPulse.value = targetPulse;
-      rig.shellUniforms.uSleep.value = rig.sleepLerp;
+      // Eyes narrow slightly when sleeping, widen when active
+      const eyeOpenScale = 1.0 - rig.sleepLerp * 0.78;
+      rig.leftEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
+      rig.rightEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
 
-      rig.visorUniforms.uTime.value = t;
-      rig.visorUniforms.uSpeechAmp.value = localSpeech;
-      rig.visorUniforms.uSleep.value = rig.sleepLerp;
+      // Mouth aperture animates vertically during TTS speech
+      const mouthOpen = isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0;
+      rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, mouthOpen, 1.0);
 
+      // Chest reactor pulse
+      const coreScale = 1.0 + (isThinking ? 0.14 * Math.sin(t * 10) : localSpeech * 0.18);
+      rig.coreRing.scale.setScalar(coreScale);
+      rig.coreRing.rotation.z += (agent.sleeping ? 0.002 : 0.015);
+
+      // Circuit overlay & pedestal opacity
+      rig.circuitMat.opacity = (0.72 + localSpeech * 0.25) * (1.0 - rig.sleepLerp * 0.8);
+      rig.traceMat.opacity = (isSelected ? 0.72 : 0.38) * (1.0 - rig.sleepLerp * 0.82);
       rig.pedestal.material.opacity = isSelected ? 0.75 : agent.sleeping ? 0.1 : 0.28;
 
-      rig.core.rotation.y += 0.007 * speedMult;
-      rig.shell.rotation.y -= 0.011 * speedMult;
-      rig.shell.rotation.x = Math.sin(t * 0.8 + agentIdx) * 0.15;
+      // Floating Role Icon Cards gentle levitation + dynamic circuit connection
+      rig.cards.forEach((c) => {
+        const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1.0 - rig.sleepLerp);
+        const floatX = c.mesh.userData.baseX * (1.0 - rig.sleepLerp * 0.14);
+        c.mesh.position.set(floatX, floatY, c.mesh.userData.baseZ);
+        c.mesh.material.opacity = (isSelected ? 0.96 : 0.78) * (1.0 - rig.sleepLerp * 0.68);
 
-      rig.orbiters.forEach((orb, idx) => {
-        const a = orb.userData.angle + t * orb.userData.speed * speedMult;
-        const r = orb.userData.radius * (1.0 - rig.sleepLerp * 0.25);
-        orb.position.x = Math.cos(a) * r;
-        orb.position.z = Math.sin(a) * r;
-        orb.position.y = orb.userData.yOffset * (1.0 - rig.sleepLerp * 0.5) + Math.sin(t * 3 + idx) * 0.1 * (1.0 - rig.sleepLerp);
-        orb.rotation.x += 0.02 * speedMult;
-        orb.rotation.y += 0.03 * speedMult;
+        // Keep circuit line attached to floating card edge
+        const endPt = new THREE.Vector3(floatX - c.sideSign * 0.22, floatY, c.mesh.userData.baseZ);
+        c.line.geometry.setFromPoints([c.startPt, c.elbowPt, endPt]);
       });
     });
 
-    // Update 3D Energy Beam between communicating agents
+    // Inter-agent Energy Beam
     if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
       const fromRig = agentRigs.get(state.activeRelayBeam.fromId);
       const toRig = agentRigs.get(state.activeRelayBeam.toId);
       if (fromRig && toRig) {
-        const p1 = fromRig.group.position;
-        const p2 = toRig.group.position;
+        const p1 = fromRig.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
+        const p2 = toRig.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
         linkGeo.setFromPoints([p1, p2]);
-        linkMat.opacity = 0.85;
+        linkMat.opacity = 0.9;
         const progress = ((performance.now() - state.activeRelayBeam.startTime) % 700) / 700;
         pulseOrb.position.lerpVectors(p1, p2, progress);
         pulseOrbMat.opacity = 1.0;
@@ -1409,6 +1907,8 @@ After the peer responds, their output will be returned to you automatically so y
   const tokenCounter = document.getElementById('tokenCounter');
   const agentCountBadge = document.getElementById('agentCountBadge');
   const sleepToggleBtn = document.getElementById('sleepToggleBtn');
+  const quickSpawnDrawer = document.getElementById('quickSpawnForm');
+  const quickRoleInput = document.getElementById('quickRoleInput');
 
   function getActiveAgent() {
     return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
@@ -1511,6 +2011,19 @@ After the peer responds, their output will be returned to you automatically so y
       });
       tabsBar.appendChild(tab);
     });
+
+    const addTabBtn = document.createElement('button');
+    addTabBtn.type = 'button';
+    addTabBtn.className = 'tab-add-btn';
+    addTabBtn.title = 'Raise a new agent directly from the chat panel';
+    addTabBtn.textContent = '+ New Agent';
+    addTabBtn.addEventListener('click', () => {
+      quickSpawnDrawer.classList.toggle('open');
+      if (quickSpawnDrawer.classList.contains('open')) {
+        quickRoleInput.focus();
+      }
+    });
+    tabsBar.appendChild(addTabBtn);
   }
 
   function renderMessages() {
@@ -1567,7 +2080,7 @@ After the peer responds, their output will be returned to you automatically so y
     stopSpeaking();
     state.activeAgentId = id;
     const agent = getActiveAgent();
-    rimLight.color.set(agent.primaryColor || '#38bdf8');
+    rimLight.color.set(agent.secondaryColor || '#38f2ff');
     document.documentElement.style.setProperty('--accent', agent.primaryColor);
     hudName.textContent = agent.name;
     hudRole.textContent = `${agent.role} • ${agent.specialty}`;
@@ -1599,7 +2112,7 @@ After the peer responds, their output will be returned to you automatically so y
     toggleAgentSleep(getActiveAgent());
   });
 
-  // Raise New Agent Form
+  // Left-Pane Spawn Form
   document.getElementById('spawnForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const roleInput = document.getElementById('newRoleInput');
@@ -1613,27 +2126,9 @@ After the peer responds, their output will be returned to you automatically so y
     setAgentStatus(current, 'THINKING');
 
     try {
-      const bp = await generateAgentBlueprint(roleText);
-      const greeting = `${bp.name} online and linked to the agent mesh. Ready for ${bp.role} tasks.`;
-      const newAgent = {
-        id: 'agent-' + Date.now(),
-        name: bp.name || 'Specialist',
-        role: bp.role || roleText,
-        specialty: bp.specialty || roleText,
-        archetype: bp.archetype || 'architect',
-        primaryColor: bp.primaryColor || '#38bdf8',
-        secondaryColor: bp.secondaryColor || '#a855f7',
-        symbolCount: bp.symbolCount || 4,
-        sleeping: false,
-        status: 'IDLE',
-        systemPrompt: bp.systemPrompt || `You are a ${roleText}.`,
-        history: [{ role: 'model', text: greeting }]
-      };
-      state.agents.push(newAgent);
       roleInput.value = '';
       setAgentStatus(current, current.sleeping ? 'SLEEPING' : 'IDLE');
-      switchAgent(newAgent.id);
-      speakText(greeting, newAgent);
+      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true });
     } catch (err) {
       alert(`Error creating agent: ${err.message}`);
       setAgentStatus(current, current.sleeping ? 'SLEEPING' : 'IDLE');
@@ -1643,7 +2138,32 @@ After the peer responds, their output will be returned to you automatically so y
     }
   });
 
-  // Autonomous Inter-Agent Execution Engine (supports @mentions + [[DELEGATE: ...]])
+  // Right-Pane Quick-Spawn Drawer Form
+  document.getElementById('closeQuickSpawnBtn').addEventListener('click', () => {
+    quickSpawnDrawer.classList.remove('open');
+  });
+
+  quickSpawnDrawer.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const quickBtn = document.getElementById('quickSpawnBtn');
+    const roleText = quickRoleInput.value.trim();
+    if (!roleText) return;
+
+    quickBtn.disabled = true;
+    quickBtn.textContent = 'Spawning...';
+    try {
+      quickRoleInput.value = '';
+      quickSpawnDrawer.classList.remove('open');
+      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true });
+    } catch (err) {
+      alert(`Error creating agent: ${err.message}`);
+    } finally {
+      quickBtn.disabled = false;
+      quickBtn.textContent = 'Spawn Here';
+    }
+  });
+
+  // Autonomous Inter-Agent Execution Engine
   async function runAgentTurn(agent, hopCount = 0) {
     if (agent.sleeping) wakeAgent(agent);
 
@@ -1670,7 +2190,58 @@ After the peer responds, their output will be returned to you automatically so y
         }
       });
 
-      // Check for [[DELEGATE: PeerName | SubTask]] emitted by the agent
+      const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
+      const spawnMatch = fullResponse.match(spawnRegex);
+
+      if (spawnMatch && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
+        const newRole = spawnMatch[1].trim();
+        const subTask = spawnMatch[2].trim();
+
+        replyObj.text = fullResponse.replace(spawnRegex, '').trim() ||
+          `Raising new specialist (${newRole}) for: "${subTask}"`;
+
+        agent.history.push({
+          role: 'relay',
+          text: `✨ Dynamically spawning new agent "${newRole}"...`
+        });
+        if (agent.id === state.activeAgentId) renderMessages();
+
+        const spawnedAgent = await createAndRegisterAgent(newRole, { autoSwitch: false, speakGreeting: false });
+
+        agent.history.push({
+          role: 'relay',
+          text: `🔗 Assigned to newly raised ${spawnedAgent.name}: "${subTask}"`
+        });
+        spawnedAgent.history.push({
+          role: 'relay',
+          text: `🔗 Raised & tasked by ${agent.name}`
+        });
+        spawnedAgent.history.push({
+          role: 'user',
+          text: `[From ${agent.name}]: ${subTask}`,
+          isTask: true
+        });
+
+        triggerRelayVisual(agent.id, spawnedAgent.id, 3800);
+        if (agent.id === state.activeAgentId) renderMessages();
+
+        setAgentStatus(agent, 'IDLE');
+        const peerReply = await runAgentTurn(spawnedAgent, hopCount + 1);
+
+        triggerRelayVisual(spawnedAgent.id, agent.id, 3000);
+        agent.history.push({
+          role: 'relay',
+          text: `📩 Response received from ${spawnedAgent.name}`
+        });
+        agent.history.push({
+          role: 'user',
+          text: `[Newly raised ${spawnedAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another SPAWN or DELEGATE tag.`
+        });
+
+        if (agent.id === state.activeAgentId) renderMessages();
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
       const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const match = fullResponse.match(delegateRegex);
 
@@ -1680,11 +2251,9 @@ After the peer responds, their output will be returned to you automatically so y
         const peerAgent = findAgentByQuery(targetName);
 
         if (peerAgent && peerAgent.id !== agent.id) {
-          // Clean tag out of visible bubble
           replyObj.text = fullResponse.replace(delegateRegex, '').trim() ||
             `Delegating to ${peerAgent.name}: "${subTask}"`;
 
-          // Log relay in both tabs + fire 3D stage beam
           agent.history.push({
             role: 'relay',
             text: `🔗 Delegated to ${peerAgent.name}: "${subTask}"`
@@ -1702,11 +2271,9 @@ After the peer responds, their output will be returned to you automatically so y
           triggerRelayVisual(agent.id, peerAgent.id, 3500);
           if (agent.id === state.activeAgentId) renderMessages();
 
-          // Execute peer agent turn
           setAgentStatus(agent, 'IDLE');
           const peerReply = await runAgentTurn(peerAgent, hopCount + 1);
 
-          // Return peer output to requesting agent for final synthesis
           triggerRelayVisual(peerAgent.id, agent.id, 3000);
           agent.history.push({
             role: 'relay',
@@ -1714,7 +2281,7 @@ After the peer responds, their output will be returned to you automatically so y
           });
           agent.history.push({
             role: 'user',
-            text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another DELEGATE tag.`
+            text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another DELEGATE or SPAWN tag.`
           });
 
           if (agent.id === state.activeAgentId) renderMessages();
@@ -1740,13 +2307,24 @@ After the peer responds, their output will be returned to you automatically so y
     }
   }
 
-  // User Entry Point: Supports direct @AgentName routing OR active agent discussion
   async function dispatchToAgent(rawText, isTask = false) {
     stopSpeaking();
+
+    const slashSpawn = rawText.match(/^\/spawn\s+([^:\n]+)(?::\s*([\s\S]+))?$/i);
+    if (slashSpawn) {
+      const roleTitle = slashSpawn[1].trim();
+      const initialTask = slashSpawn[2]?.trim();
+      addSystemNote(`Synthesizing new agent: ${roleTitle}...`);
+      await createAndRegisterAgent(roleTitle, { autoSwitch: true, speakGreeting: !initialTask });
+      if (initialTask) {
+        await dispatchToAgent(initialTask, true);
+      }
+      return;
+    }
+
     let targetAgent = getActiveAgent();
     let cleanText = rawText;
 
-    // Check if user explicitly addressed @AgentName at start of message
     const mentionMatch = rawText.match(/^@([^\s:]+)\s+([\s\S]+)$/);
     if (mentionMatch) {
       const mentioned = findAgentByQuery(mentionMatch[1]);
@@ -1768,7 +2346,47 @@ After the peer responds, their output will be returned to you automatically so y
     await runAgentTurn(targetAgent, 0);
   }
 
-  // Task Form Submission
+  // @Mention Autocomplete
+  const chatInput = document.getElementById('chatInput');
+  const mentionPopup = document.getElementById('mentionPopup');
+
+  chatInput.addEventListener('input', () => {
+    const val = chatInput.value;
+    const match = val.match(/(?:^|\s)@([^\s]*)$/);
+    if (!match) {
+      mentionPopup.classList.remove('open');
+      return;
+    }
+    const query = match[1].toLowerCase();
+    const matches = state.agents.filter(a =>
+      a.name.toLowerCase().includes(query) || a.role.toLowerCase().includes(query)
+    );
+    if (matches.length === 0) {
+      mentionPopup.classList.remove('open');
+      return;
+    }
+
+    mentionPopup.innerHTML = '';
+    matches.forEach(a => {
+      const item = document.createElement('div');
+      item.className = 'mention-item';
+      item.innerHTML = `
+        <span><b style="color:${a.primaryColor}">@${a.name.replace(/\s+/g, '')}</b> (${a.role})</span>
+        <span style="font-size:0.72rem; color:#94a3b8;">${a.sleeping ? '💤 Sleeping' : '● Ready'}</span>
+      `;
+      item.addEventListener('click', () => {
+        chatInput.value = val.replace(/(?:^|\s)@([^\s]*)$/, (m) => {
+          const leadingSpace = m.startsWith(' ') ? ' ' : '';
+          return `${leadingSpace}@${a.name.replace(/\s+/g, '')} `;
+        });
+        mentionPopup.classList.remove('open');
+        chatInput.focus();
+      });
+      mentionPopup.appendChild(item);
+    });
+    mentionPopup.classList.add('open');
+  });
+
   document.getElementById('taskForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const taskInput = document.getElementById('taskInput');
@@ -1778,17 +2396,19 @@ After the peer responds, their output will be returned to you automatically so y
     await dispatchToAgent(taskText, true);
   });
 
-  // Chat Form Submission
-  const chatInput = document.getElementById('chatInput');
   chatInput.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
+      mentionPopup.classList.remove('open');
       document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    } else if (e.key === 'Escape') {
+      mentionPopup.classList.remove('open');
     }
   });
 
   document.getElementById('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
+    mentionPopup.classList.remove('open');
     const text = chatInput.value.trim();
     if (!text) return;
     chatInput.value = '';
@@ -1803,15 +2423,35 @@ After the peer responds, their output will be returned to you automatically so y
     renderMessages();
   });
 
-  // Export JSON Backup
+  // Export & Import JSON Backup
   document.getElementById('exportBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `agent_foundry_mesh_${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `agent_foundry_roster_${new Date().toISOString().slice(0,10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  });
+
+  const importBtn = document.getElementById('importBtn');
+  const importFileInput = document.getElementById('importFileInput');
+  importBtn.addEventListener('click', () => importFileInput.click());
+  importFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Invalid roster file.');
+      state.agents = parsed.map(a => ({ ...a, status: a.sleeping ? 'SLEEPING' : 'IDLE' }));
+      switchAgent(state.agents[0].id);
+      persistAgents();
+      addSystemNote(`Restored ${state.agents.length} agents from ${file.name}.`);
+    } catch (err) {
+      alert(`Import failed: ${err.message}`);
+    } finally {
+      importFileInput.value = '';
+    }
   });
 
   // Initialize Stage & Roster
