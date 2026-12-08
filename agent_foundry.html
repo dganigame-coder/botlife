@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent Foundry 3D — Persistent Multi-Agent Stage</title>
+  <title>Agent Foundry 3D — Autonomous Multi-Agent Mesh</title>
   <style>
     :root {
       --bg-dark: #060a12;
@@ -18,6 +18,7 @@
       --warn: #f59e0b;
       --sleep: #64748b;
       --danger: #ef4444;
+      --relay: #a855f7;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -175,7 +176,7 @@
       color: #94a3b8;
     }
 
-    /* Visual Agent Roster Strip on Left Side */
+    /* Visual Agent Roster Strip */
     .roster-strip {
       background: rgba(10, 15, 26, 0.92);
       border-top: 1px solid var(--border);
@@ -186,8 +187,8 @@
       z-index: 5;
     }
     .agent-card {
-      min-width: 168px;
-      max-width: 200px;
+      min-width: 172px;
+      max-width: 205px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -360,6 +361,14 @@
       border: 1px solid #14b8a6;
       border-bottom-right-radius: 2px;
     }
+    .msg.relay {
+      align-self: stretch;
+      max-width: 100%;
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      color: #e9d5ff;
+      font-size: 0.82rem;
+    }
     .msg.agent {
       align-self: flex-start;
       background: var(--bg-card);
@@ -426,6 +435,7 @@
       <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
       <option value="gemini-4-argon">gemini-4-argon (Reasoning)</option>
     </select>
+    <button id="autoMeshBtn" class="active-toggle" title="Allow agents to autonomously message & delegate tasks to each other">🔗 Agent Mesh: ON</button>
     <button id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
     <button id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
   </div>
@@ -439,7 +449,7 @@
       <div class="hud-badge">
         <h2 id="hudName">Architect Prime</h2>
         <p id="hudRole">System Architect • Modular design & APIs</p>
-        <div class="hud-hint">Click any 3D agent on stage or below to focus • Drag to orbit</div>
+        <div class="hud-hint">Agents can talk directly to each other • Click any 3D agent to focus</div>
       </div>
       <div class="status-pill" id="hudStatus">IDLE</div>
     </div>
@@ -448,7 +458,7 @@
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Astrophysicist', 'Chef')..." required />
+      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'QA Tester')..." required />
       <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
     </form>
   </section>
@@ -469,13 +479,13 @@
 
     <!-- Direct Task Assignment Bar -->
     <form class="task-bar" id="taskForm">
-      <input type="text" id="taskInput" placeholder="Assign structured task to active agent (auto-wakes if sleeping)..." required />
+      <input type="text" id="taskInput" placeholder="Assign task (or type '@AgentName task' to route directly)..." required />
       <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign Task</button>
     </form>
 
     <div class="messages" id="messagesContainer"></div>
     <form class="chat-input-area" id="chatForm">
-      <textarea id="chatInput" placeholder="Discuss with active agent (Enter to send, Shift+Enter for newline)..." required></textarea>
+      <textarea id="chatInput" placeholder="Ask active agent to discuss or collaborate with other agents (e.g., 'Ask Security Auditor to review this')..." required></textarea>
       <button type="submit" class="primary" id="sendBtn">Send</button>
     </form>
   </section>
@@ -497,8 +507,10 @@
   // ==========================================
   // 1. PERSISTENT STATE, STORAGE & VOICE CONFIG
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v2';
+  const STORAGE_KEY = 'gemini_foundry_agents_v3';
   const MAX_HISTORY_TURNS = 6;
+  const MAX_DELEGATION_HOPS = 2; // Prevents infinite agent-to-agent loops & keeps token cost bounded
+
   const ARCHETYPE_VOICE_PROFILES = {
     architect: { pitch: 0.95, rate: 1.04 },
     coder:     { pitch: 1.08, rate: 1.10 },
@@ -521,7 +533,7 @@
       status: 'IDLE',
       systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Give concise, high-signal, modular technical answers without fluff.',
       history: [
-        { role: 'model', text: 'Architect Prime online. All raised agents are saved locally. Click any 3D agent on the left stage to switch, put them to sleep, assign tasks, or raise new specialists below.' }
+        { role: 'model', text: 'Architect Prime online. Inter-agent Mesh is active—raise additional agents on the left and ask me to collaborate with them directly, or use @AgentName to route tasks.' }
       ]
     }
   ];
@@ -559,7 +571,9 @@
     totalTokens: restored.totalTokens,
     activeAgentId: restored.activeAgentId,
     voiceEnabled: true,
+    agentMeshEnabled: true,
     speechEnergy: 0.0,
+    activeRelayBeam: null, // { fromId, toId, color, expiresAt }
     agents: restored.agents
   };
 
@@ -579,7 +593,7 @@
     }
   }
 
-  // API Key Storage (sessionStorage default, optional localStorage)
+  // API Key Storage
   const apiKeyInput = document.getElementById('apiKeyInput');
   const persistKeyChk = document.getElementById('persistKeyChk');
   const modelSelect = document.getElementById('modelSelect');
@@ -625,6 +639,7 @@
 
   function cleanTextForSpeech(raw) {
     return raw
+      .replace(/\[\[DELEGATE:[\s\S]*?\]\]/g, '')
       .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/[*#_~>\[\]]/g, '')
@@ -700,6 +715,13 @@
     if (!state.voiceEnabled) stopSpeaking();
   });
 
+  const autoMeshBtn = document.getElementById('autoMeshBtn');
+  autoMeshBtn.addEventListener('click', () => {
+    state.agentMeshEnabled = !state.agentMeshEnabled;
+    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Agent Mesh: ON' : '⛓️‍💥 Agent Mesh: OFF';
+    autoMeshBtn.classList.toggle('active-toggle', state.agentMeshEnabled);
+  });
+
   document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
 
   // ==========================================
@@ -769,7 +791,7 @@
 
     const schemaPrompt = `Create a compact JSON profile for an AI agent with role: "${rolePrompt}".
 Return ONLY valid JSON with keys:
-- "name": short 2-word agent title
+- "name": short 2-word unique agent title (no special brackets)
 - "role": clean role label
 - "specialty": 6-word summary
 - "archetype": one of ["coder", "architect", "analyst", "creative", "guardian"]
@@ -809,6 +831,26 @@ Return ONLY valid JSON with keys:
     return 'architect';
   }
 
+  // Build compact roster awareness so agents know they are NOT isolated
+  function buildRosterSystemInstruction(agent) {
+    const peers = state.agents.filter(a => a.id !== agent.id);
+    let meshInstructions = '';
+    if (state.agentMeshEnabled && peers.length > 0) {
+      const peerList = peers.map(p => `- "${p.name}" (${p.role}: ${p.specialty})`).join('\n');
+      meshInstructions = `
+
+[AUTONOMOUS INTER-AGENT MESH ACTIVE]
+You are connected directly to other specialized AI agents in this workspace. Do NOT tell the user to copy-paste or act as a manual bridge.
+Available peer agents:
+${peerList}
+
+To ask a peer agent for input, review, or a sub-task, output this exact tag on its own line:
+[[DELEGATE: ExactPeerName | concise task or question]]
+After the peer responds, their output will be returned to you automatically so you can complete your answer.`;
+    }
+    return `${agent.systemPrompt} Be direct, structured, and concise to minimize token usage.${meshInstructions}`;
+  }
+
   async function streamAgentReply(agent, onChunk) {
     if (!state.apiKey) {
       throw new Error('Missing API key. Enter your Gemini API key in the top bar.');
@@ -824,11 +866,11 @@ Return ONLY valid JSON with keys:
 
     const payload = {
       systemInstruction: {
-        parts: [{ text: `${agent.systemPrompt} Be direct, structured, and concise to minimize token usage.` }]
+        parts: [{ text: buildRosterSystemInstruction(agent) }]
       },
       contents: trimmedHistory,
       generationConfig: {
-        temperature: 0.6,
+        temperature: 0.55,
         maxOutputTokens: 1024
       }
     };
@@ -848,6 +890,7 @@ Return ONLY valid JSON with keys:
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
     let buffer = '';
+    let fullText = '';
 
     while (true) {
       const { value, done } = await reader.read();
@@ -864,17 +907,31 @@ Return ONLY valid JSON with keys:
         try {
           const parsed = JSON.parse(jsonStr);
           const chunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (chunk) onChunk(chunk);
+          if (chunk) {
+            fullText += chunk;
+            onChunk(chunk, fullText);
+          }
           if (parsed.usageMetadata) {
             state.totalTokens += (parsed.usageMetadata.candidatesTokenCount || 0) + (parsed.usageMetadata.promptTokenCount || 0);
           }
         } catch (_) {}
       }
     }
+    return fullText;
+  }
+
+  // Fuzzy match agent by name or role
+  function findAgentByQuery(nameQuery) {
+    const q = nameQuery.trim().toLowerCase();
+    return (
+      state.agents.find(a => a.name.toLowerCase() === q) ||
+      state.agents.find(a => a.name.toLowerCase().includes(q)) ||
+      state.agents.find(a => a.role.toLowerCase().includes(q))
+    );
   }
 
   // ==========================================
-  // 4. MULTI-AGENT 3D STAGE & GLSL SHADERS
+  // 4. MULTI-AGENT 3D STAGE, BEAM & GLSL SHADERS
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
@@ -906,6 +963,26 @@ Return ONLY valid JSON with keys:
   const grid = new THREE.GridHelper(16, 32, 0x1e293b, 0x0a111f);
   grid.position.y = -1.55;
   scene.add(grid);
+
+  // Inter-agent Energy Link Beam (visualizes live agent-to-agent communication)
+  const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const linkMat = new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.0 });
+  const linkLine = new THREE.Line(linkGeo, linkMat);
+  scene.add(linkLine);
+
+  const pulseOrbGeo = new THREE.SphereGeometry(0.11, 14, 14);
+  const pulseOrbMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.0 });
+  const pulseOrb = new THREE.Mesh(pulseOrbGeo, pulseOrbMat);
+  scene.add(pulseOrb);
+
+  function triggerRelayVisual(fromId, toId, durationMs = 2600) {
+    state.activeRelayBeam = {
+      fromId,
+      toId,
+      startTime: performance.now(),
+      expiresAt: performance.now() + durationMs
+    };
+  }
 
   // GLSL Shader 1: Holographic Fresnel + Sleep Dimming
   const holoVertexShader = /* glsl */ `
@@ -990,7 +1067,6 @@ Return ONLY valid JSON with keys:
     }
   `;
 
-  // Map of agentId -> 3D rig
   const agentRigs = new Map();
   const stageGroup = new THREE.Group();
   scene.add(stageGroup);
@@ -1045,7 +1121,6 @@ Return ONLY valid JSON with keys:
       roughness: 0.25
     });
 
-    // 1. Core Chassis Geometry by Archetype
     let coreGeo;
     switch (agent.archetype) {
       case 'coder':
@@ -1071,7 +1146,6 @@ Return ONLY valid JSON with keys:
     shellMesh.userData = { agentId: agent.id };
     group.add(coreMesh, shellMesh);
 
-    // 2. Voice-Synced GLSL Optical Visor
     const visorUniforms = {
       uGlowColor: { value: sColor.clone().lerp(new THREE.Color('#ffffff'), 0.45) },
       uTime: { value: 0 },
@@ -1092,7 +1166,6 @@ Return ONLY valid JSON with keys:
     visorMesh.position.set(0, 0.06, 0.78);
     group.add(visorMesh);
 
-    // 3. Selection Pedestal Ring
     const pedestalGeo = new THREE.RingGeometry(0.95, 1.06, 48);
     pedestalGeo.rotateX(-Math.PI / 2);
     const pedestalMat = new THREE.MeshBasicMaterial({
@@ -1105,7 +1178,6 @@ Return ONLY valid JSON with keys:
     pedestalMesh.position.y = -1.45;
     group.add(pedestalMesh);
 
-    // 4. Orbiting Role-Specific Symbols
     const orbiters = [];
     const count = Math.min(Math.max(agent.symbolCount || 4, 3), 7);
     for (let i = 0; i < count; i++) {
@@ -1147,7 +1219,6 @@ Return ONLY valid JSON with keys:
   function syncStageRigs() {
     const validIds = new Set(state.agents.map(a => a.id));
 
-    // Remove deleted agent rigs
     for (const [id, rig] of agentRigs.entries()) {
       if (!validIds.has(id)) {
         stageGroup.remove(rig.group);
@@ -1159,9 +1230,8 @@ Return ONLY valid JSON with keys:
       }
     }
 
-    // Create missing rigs & compute semi-circular stage targets
     const total = state.agents.length;
-    state.agents.forEach((agent, index) => {
+    state.agents.forEach((agent) => {
       let rig = agentRigs.get(agent.id);
       if (!rig) {
         rig = createAgentRig(agent);
@@ -1173,11 +1243,9 @@ Return ONLY valid JSON with keys:
         rig.targetPos = new THREE.Vector3(0, 0, 0);
         rig.targetScale = 1.15;
       } else if (isSelected) {
-        // Active agent steps forward to center spotlight
         rig.targetPos = new THREE.Vector3(0, 0.05, 1.15);
         rig.targetScale = 1.12;
       } else {
-        // Other agents arrange in a background arc
         const others = state.agents.filter(a => a.id !== state.activeAgentId);
         const oIdx = others.findIndex(a => a.id === agent.id);
         const span = Math.min(Math.PI * 0.75, others.length * 0.55);
@@ -1195,7 +1263,7 @@ Return ONLY valid JSON with keys:
     });
   }
 
-  // Raycasting: Click any 3D agent on the left stage to select & wake it
+  // Raycasting: Click any 3D agent on stage
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
@@ -1206,7 +1274,7 @@ Return ONLY valid JSON with keys:
 
   renderer.domElement.addEventListener('pointerup', (e) => {
     const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    if (dist > 6) return; // Ignore orbit drags
+    if (dist > 6) return;
 
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
@@ -1220,9 +1288,7 @@ Return ONLY valid JSON with keys:
       if (obj?.userData?.agentId) {
         const clickedId = obj.userData.agentId;
         const targetAgent = state.agents.find(a => a.id === clickedId);
-        if (targetAgent && targetAgent.sleeping) {
-          wakeAgent(targetAgent);
-        }
+        if (targetAgent && targetAgent.sleeping) wakeAgent(targetAgent);
         switchAgent(clickedId);
         break;
       }
@@ -1245,15 +1311,8 @@ Return ONLY valid JSON with keys:
       const targetSleep = agent.sleeping ? 1.0 : 0.0;
       rig.sleepLerp += (targetSleep - rig.sleepLerp) * 0.08;
 
-      const speedMult = agent.sleeping
-        ? 0.15
-        : isThinking
-          ? 2.8
-          : isSpeaking
-            ? 1.55
-            : 0.65;
+      const speedMult = agent.sleeping ? 0.15 : isThinking ? 2.8 : isSpeaking ? 1.55 : 0.65;
 
-      // Smooth position & scale transition on stage
       if (rig.targetPos) {
         const sleepDrop = rig.sleepLerp * -0.45;
         const bob = agent.sleeping ? 0 : Math.sin(t * 2.0 + agentIdx) * 0.09;
@@ -1266,7 +1325,6 @@ Return ONLY valid JSON with keys:
         rig.group.scale.setScalar(s);
       }
 
-      // Speech & pulse energy
       let localSpeech = 0.04;
       if (isSelected && isSpeaking) {
         const cadence = 0.45 + 0.35 * Math.abs(Math.sin(t * 11.0)) * Math.abs(Math.cos(t * 4.3));
@@ -1278,7 +1336,6 @@ Return ONLY valid JSON with keys:
 
       const targetPulse = isThinking ? 0.9 : isSpeaking ? localSpeech : isSelected ? 0.14 : 0.04;
 
-      // Update GLSL uniforms
       rig.coreUniforms.uTime.value = t;
       rig.coreUniforms.uPulse.value = targetPulse;
       rig.coreUniforms.uSleep.value = rig.sleepLerp;
@@ -1293,7 +1350,6 @@ Return ONLY valid JSON with keys:
 
       rig.pedestal.material.opacity = isSelected ? 0.75 : agent.sleeping ? 0.1 : 0.28;
 
-      // Chassis & Orbiters rotation
       rig.core.rotation.y += 0.007 * speedMult;
       rig.shell.rotation.y -= 0.011 * speedMult;
       rig.shell.rotation.x = Math.sin(t * 0.8 + agentIdx) * 0.15;
@@ -1309,6 +1365,25 @@ Return ONLY valid JSON with keys:
       });
     });
 
+    // Update 3D Energy Beam between communicating agents
+    if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
+      const fromRig = agentRigs.get(state.activeRelayBeam.fromId);
+      const toRig = agentRigs.get(state.activeRelayBeam.toId);
+      if (fromRig && toRig) {
+        const p1 = fromRig.group.position;
+        const p2 = toRig.group.position;
+        linkGeo.setFromPoints([p1, p2]);
+        linkMat.opacity = 0.85;
+        const progress = ((performance.now() - state.activeRelayBeam.startTime) % 700) / 700;
+        pulseOrb.position.lerpVectors(p1, p2, progress);
+        pulseOrbMat.opacity = 1.0;
+      }
+    } else {
+      state.activeRelayBeam = null;
+      linkMat.opacity = 0.0;
+      pulseOrbMat.opacity = 0.0;
+    }
+
     controls.update();
     renderer.render(scene, camera);
   }
@@ -1322,7 +1397,7 @@ Return ONLY valid JSON with keys:
   });
 
   // ==========================================
-  // 5. LIFECYCLE (SLEEP/WAKE), TABS & CHAT
+  // 5. LIFECYCLE, AUTONOMOUS AGENT MESH & UI
   // ==========================================
   const tabsBar = document.getElementById('tabsBar');
   const rosterStrip = document.getElementById('rosterStrip');
@@ -1391,7 +1466,7 @@ Return ONLY valid JSON with keys:
             <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
             <span>${agent.name}</span>
           </div>
-          <span style="font-size:0.65rem; color:${agent.sleeping ? '#94a3b8' : '#10b981'};">
+          <span style="font-size:0.65rem; color:${agent.sleeping ? '#94a3b8' : agent.status === 'THINKING' ? '#f59e0b' : '#10b981'};">
             ${agent.sleeping ? 'SLEEP' : agent.status}
           </span>
         </div>
@@ -1443,7 +1518,13 @@ Return ONLY valid JSON with keys:
     messagesContainer.innerHTML = '';
     agent.history.forEach(m => {
       const div = document.createElement('div');
-      const cssRole = m.role === 'user' ? (m.isTask ? 'task' : 'user') : m.role === 'system' ? 'system' : 'agent';
+      const cssRole = m.role === 'user'
+        ? (m.isTask ? 'task' : 'user')
+        : m.role === 'relay'
+          ? 'relay'
+          : m.role === 'system'
+            ? 'system'
+            : 'agent';
       div.className = `msg ${cssRole}`;
 
       const textSpan = document.createElement('div');
@@ -1477,7 +1558,7 @@ Return ONLY valid JSON with keys:
 
   function updateTelemetry() {
     const agent = getActiveAgent();
-    const activeTurns = Math.min(agent.history.filter(m => m.role !== 'system').length, MAX_HISTORY_TURNS);
+    const activeTurns = Math.min(agent.history.filter(m => m.role === 'user' || m.role === 'model').length, MAX_HISTORY_TURNS);
     ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS} msgs`;
     tokenCounter.textContent = state.totalTokens.toLocaleString();
   }
@@ -1533,7 +1614,7 @@ Return ONLY valid JSON with keys:
 
     try {
       const bp = await generateAgentBlueprint(roleText);
-      const greeting = `${bp.name} online and saved to roster. Ready for ${bp.role} tasks.`;
+      const greeting = `${bp.name} online and linked to the agent mesh. Ready for ${bp.role} tasks.`;
       const newAgent = {
         id: 'agent-' + Date.now(),
         name: bp.name || 'Specialist',
@@ -1562,42 +1643,129 @@ Return ONLY valid JSON with keys:
     }
   });
 
-  // Shared Message & Task Runner
-  async function dispatchToAgent(text, isTask = false) {
-    stopSpeaking();
-    const agent = getActiveAgent();
-    if (agent.sleeping) {
-      wakeAgent(agent);
-    }
-
-    const formattedText = isTask ? `[ASSIGNED TASK]: ${text}` : text;
-    agent.history.push({ role: 'user', text: formattedText, isTask });
+  // Autonomous Inter-Agent Execution Engine (supports @mentions + [[DELEGATE: ...]])
+  async function runAgentTurn(agent, hopCount = 0) {
+    if (agent.sleeping) wakeAgent(agent);
 
     const replyObj = { role: 'model', text: '' };
     agent.history.push(replyObj);
-    renderMessages();
+    if (agent.id === state.activeAgentId) renderMessages();
 
-    const msgNodes = messagesContainer.querySelectorAll('.msg.agent');
-    const activeBubble = msgNodes[msgNodes.length - 1].firstChild;
+    const getBubble = () => {
+      if (agent.id !== state.activeAgentId) return null;
+      const nodes = messagesContainer.querySelectorAll('.msg.agent');
+      return nodes[nodes.length - 1]?.firstChild || null;
+    };
 
     setAgentStatus(agent, 'THINKING');
+    let fullResponse = '';
+
     try {
-      await streamAgentReply(agent, (chunk) => {
+      fullResponse = await streamAgentReply(agent, (chunk) => {
         replyObj.text += chunk;
-        activeBubble.textContent = replyObj.text;
-        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        const bubble = getBubble();
+        if (bubble) {
+          bubble.textContent = replyObj.text;
+          messagesContainer.scrollTop = messagesContainer.scrollHeight;
+        }
       });
-      persistAgents();
-      renderMessages();
-      speakText(replyObj.text, agent);
-    } catch (err) {
-      replyObj.text = `⚠️ ${err.message}`;
-      activeBubble.textContent = replyObj.text;
+
+      // Check for [[DELEGATE: PeerName | SubTask]] emitted by the agent
+      const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
+      const match = fullResponse.match(delegateRegex);
+
+      if (match && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
+        const targetName = match[1].trim();
+        const subTask = match[2].trim();
+        const peerAgent = findAgentByQuery(targetName);
+
+        if (peerAgent && peerAgent.id !== agent.id) {
+          // Clean tag out of visible bubble
+          replyObj.text = fullResponse.replace(delegateRegex, '').trim() ||
+            `Delegating to ${peerAgent.name}: "${subTask}"`;
+
+          // Log relay in both tabs + fire 3D stage beam
+          agent.history.push({
+            role: 'relay',
+            text: `🔗 Delegated to ${peerAgent.name}: "${subTask}"`
+          });
+          peerAgent.history.push({
+            role: 'relay',
+            text: `🔗 Incoming request from ${agent.name}`
+          });
+          peerAgent.history.push({
+            role: 'user',
+            text: `[From ${agent.name}]: ${subTask}`,
+            isTask: true
+          });
+
+          triggerRelayVisual(agent.id, peerAgent.id, 3500);
+          if (agent.id === state.activeAgentId) renderMessages();
+
+          // Execute peer agent turn
+          setAgentStatus(agent, 'IDLE');
+          const peerReply = await runAgentTurn(peerAgent, hopCount + 1);
+
+          // Return peer output to requesting agent for final synthesis
+          triggerRelayVisual(peerAgent.id, agent.id, 3000);
+          agent.history.push({
+            role: 'relay',
+            text: `📩 Response received from ${peerAgent.name}`
+          });
+          agent.history.push({
+            role: 'user',
+            text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another DELEGATE tag.`
+          });
+
+          if (agent.id === state.activeAgentId) renderMessages();
+          return await runAgentTurn(agent, hopCount + 1);
+        }
+      }
+
       setAgentStatus(agent, 'IDLE');
       persistAgents();
+      if (agent.id === state.activeAgentId) {
+        renderMessages();
+        speakText(replyObj.text, agent);
+      }
+      return replyObj.text;
+    } catch (err) {
+      replyObj.text = `⚠️ ${err.message}`;
+      setAgentStatus(agent, 'IDLE');
+      persistAgents();
+      if (agent.id === state.activeAgentId) renderMessages();
+      return replyObj.text;
     } finally {
       updateTelemetry();
     }
+  }
+
+  // User Entry Point: Supports direct @AgentName routing OR active agent discussion
+  async function dispatchToAgent(rawText, isTask = false) {
+    stopSpeaking();
+    let targetAgent = getActiveAgent();
+    let cleanText = rawText;
+
+    // Check if user explicitly addressed @AgentName at start of message
+    const mentionMatch = rawText.match(/^@([^\s:]+)\s+([\s\S]+)$/);
+    if (mentionMatch) {
+      const mentioned = findAgentByQuery(mentionMatch[1]);
+      if (mentioned) {
+        targetAgent = mentioned;
+        cleanText = mentionMatch[2].trim();
+        if (targetAgent.id !== state.activeAgentId) {
+          switchAgent(targetAgent.id);
+        }
+      }
+    }
+
+    if (targetAgent.sleeping) wakeAgent(targetAgent);
+
+    const formattedText = isTask ? `[ASSIGNED TASK]: ${cleanText}` : cleanText;
+    targetAgent.history.push({ role: 'user', text: formattedText, isTask });
+    renderMessages();
+
+    await runAgentTurn(targetAgent, 0);
   }
 
   // Task Form Submission
@@ -1635,13 +1803,13 @@ Return ONLY valid JSON with keys:
     renderMessages();
   });
 
-  // Export JSON Backup of All Saved Agents
+  // Export JSON Backup
   document.getElementById('exportBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `agent_foundry_roster_${new Date().toISOString().slice(0,10)}.json`;
+    a.download = `agent_foundry_mesh_${new Date().toISOString().slice(0,10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   });
