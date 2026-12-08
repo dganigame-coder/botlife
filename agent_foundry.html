@@ -1,0 +1,1240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Foundry 3D — GLSL Hologram & Voice Synthesis</title>
+  <style>
+    :root {
+      --bg-dark: #070b14;
+      --bg-panel: #0f1624;
+      --bg-card: #162033;
+      --border: #25334d;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --success: #10b981;
+      --warn: #f59e0b;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top API & Model Bar */
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--accent);
+    }
+    .api-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    input, select, button {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 6px 10px;
+      border-radius: 6px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover { border-color: var(--accent); background: #1e2b45; }
+    button.primary {
+      background: var(--accent);
+      color: #070b14;
+      border-color: var(--accent);
+    }
+    button.primary:hover { filter: brightness(1.1); }
+    button.active-toggle {
+      border-color: var(--success);
+      color: var(--success);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .persist-label {
+      font-size: 0.75rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    /* Split Workspace */
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      overflow: hidden;
+    }
+    @media (max-width: 860px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 44% 56%; }
+    }
+
+    /* Left Pane: WebGL Stage + Spawn Bar */
+    .stage-pane {
+      position: relative;
+      border-right: 1px solid var(--border);
+      background: radial-gradient(circle at 50% 45%, #111d36 0%, #050810 100%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    #webgl-container {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+    .agent-hud {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      right: 14px;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .hud-badge {
+      background: rgba(15, 22, 36, 0.82);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      border-radius: 8px;
+    }
+    .hud-badge h2 { font-size: 1rem; color: #fff; }
+    .hud-badge p { font-size: 0.78rem; color: var(--accent); margin-top: 2px; }
+    .status-pill {
+      font-size: 0.72rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--success);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+    .status-pill.thinking {
+      background: rgba(245, 158, 11, 0.15);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: var(--warn);
+    }
+    .status-pill.speaking {
+      background: rgba(56, 189, 248, 0.2);
+      border-color: rgba(56, 189, 248, 0.6);
+      color: #38bdf8;
+    }
+
+    /* Spawn Form */
+    .spawn-bar {
+      background: rgba(15, 22, 36, 0.94);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      display: flex;
+      gap: 8px;
+      z-index: 5;
+    }
+    .spawn-bar input { flex: 1; }
+
+    /* Right Pane: Agent Tabs & Chat */
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      overflow: hidden;
+    }
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 8px 10px 0;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .tab {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      font-size: 0.82rem;
+      color: var(--text-dim);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .tab.active {
+      background: var(--bg-panel);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 -2px 10px var(--accent-glow);
+    }
+    .tab-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+    }
+    .tab-close {
+      font-size: 0.9rem;
+      opacity: 0.6;
+      padding: 0 2px;
+    }
+    .tab-close:hover { opacity: 1; color: #ef4444; }
+
+    /* Telemetry Strip */
+    .telemetry-bar {
+      padding: 6px 14px;
+      background: rgba(22, 32, 51, 0.7);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.74rem;
+      color: var(--text-dim);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .telemetry-bar span b { color: var(--text-main); }
+
+    /* Messages */
+    .messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .msg {
+      max-width: 86%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      line-height: 1.48;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+      position: relative;
+    }
+    .msg.user {
+      align-self: flex-end;
+      background: #1d4ed8;
+      color: #fff;
+      border-bottom-right-radius: 2px;
+    }
+    .msg.agent {
+      align-self: flex-start;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 2px;
+    }
+    .msg.system {
+      align-self: center;
+      font-size: 0.78rem;
+      color: var(--text-dim);
+      background: transparent;
+      border: 1px dashed var(--border);
+    }
+    .speak-replay-btn {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 2px 7px;
+      font-size: 0.7rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: 4px;
+    }
+    .speak-replay-btn:hover { color: #fff; border-color: var(--accent); }
+
+    /* Chat Input */
+    .chat-input-area {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 8px;
+      background: var(--bg-dark);
+    }
+    .chat-input-area textarea {
+      flex: 1;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      resize: none;
+      height: 42px;
+      outline: none;
+    }
+    .chat-input-area textarea:focus { border-color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>◆ AGENT FOUNDRY 3D</span>
+  </div>
+  <div class="api-controls">
+    <input type="password" id="apiKeyInput" placeholder="Gemini API Key..." size="20" />
+    <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
+      <input type="checkbox" id="persistKeyChk" /> Remember
+    </label>
+    <button id="fetchModelsBtn">Fetch Models</button>
+    <select id="modelSelect" title="Auto-prioritizes fast, low-cost Flash-Lite / Flash models">
+      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast / Low Cost)</option>
+      <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
+      <option value="gemini-4-argon">gemini-4-argon (Frontier Reasoning)</option>
+    </select>
+    <button id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice: ON</button>
+  </div>
+</header>
+
+<main>
+  <!-- Left Half: Dynamic WebGL GLSL Hologram Stage -->
+  <section class="stage-pane">
+    <div id="webgl-container"></div>
+    <div class="agent-hud">
+      <div class="hud-badge">
+        <h2 id="hudName">Architect Prime</h2>
+        <p id="hudRole">System Architect • Blueprint & Topology</p>
+      </div>
+      <div class="status-pill" id="hudStatus">IDLE</div>
+    </div>
+    <form class="spawn-bar" id="spawnForm">
+      <input type="text" id="newRoleInput" placeholder="Describe new agent role (e.g., 'Cybersecurity Auditor', 'Astrophysicist', 'Chef')..." required />
+      <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
+    </form>
+  </section>
+
+  <!-- Right Half: Tabbed Conversations -->
+  <section class="chat-pane">
+    <div class="tabs-bar" id="tabsBar"></div>
+    <div class="telemetry-bar">
+      <span>Context: <b id="ctxCount">0/6 msgs</b></span>
+      <span>Tokens: <b id="tokenCounter">0</b></span>
+      <div style="display:flex; gap:6px;">
+        <button id="stopSpeechBtn" style="padding: 2px 8px; font-size: 0.72rem;">Stop Voice</button>
+        <button id="clearChatBtn" style="padding: 2px 8px; font-size: 0.72rem;">Reset Memory</button>
+      </div>
+    </div>
+    <div class="messages" id="messagesContainer"></div>
+    <form class="chat-input-area" id="chatForm">
+      <textarea id="chatInput" placeholder="Message active agent (Enter to send, Shift+Enter for newline)..." required></textarea>
+      <button type="submit" class="primary" id="sendBtn">Send</button>
+    </form>
+  </section>
+</main>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+  // ==========================================
+  // 1. STATE, STORAGE & VOICE CONFIG
+  // ==========================================
+  const MAX_HISTORY_TURNS = 6;
+  const ARCHETYPE_VOICE_PROFILES = {
+    architect: { pitch: 0.95, rate: 1.04 },
+    coder:     { pitch: 1.08, rate: 1.10 },
+    analyst:   { pitch: 1.02, rate: 1.02 },
+    creative:  { pitch: 1.15, rate: 0.98 },
+    guardian:  { pitch: 0.84, rate: 0.96 }
+  };
+
+  const state = {
+    apiKey: '',
+    model: 'gemini-3.5-flash-lite',
+    totalTokens: 0,
+    activeAgentId: null,
+    agentStatus: 'IDLE', // IDLE | THINKING | SPEAKING
+    voiceEnabled: true,
+    speechEnergy: 0.0,   // 0.0 -> 1.0 live vocal envelope driving GLSL visor
+    agents: [
+      {
+        id: 'agent-default-1',
+        name: 'Architect Prime',
+        role: 'System Architect',
+        specialty: 'Modular design, APIs, and scalable infrastructure',
+        archetype: 'architect',
+        primaryColor: '#38bdf8',
+        secondaryColor: '#818cf8',
+        symbolCount: 4,
+        systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Give concise, high-signal, modular technical answers without fluff.',
+        history: [
+          { role: 'model', text: 'Architect Prime online. Enter your Gemini API key above to fetch models, raise specialized agents below, or start designing.' }
+        ]
+      }
+    ]
+  };
+  state.activeAgentId = state.agents[0].id;
+
+  // API Key Storage
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  const persistKeyChk = document.getElementById('persistKeyChk');
+  const modelSelect = document.getElementById('modelSelect');
+
+  const savedLocal = localStorage.getItem('gemini_foundry_key');
+  const savedSession = sessionStorage.getItem('gemini_foundry_key');
+  if (savedLocal) {
+    state.apiKey = savedLocal;
+    apiKeyInput.value = savedLocal;
+    persistKeyChk.checked = true;
+  } else if (savedSession) {
+    state.apiKey = savedSession;
+    apiKeyInput.value = savedSession;
+  }
+
+  function syncApiKey() {
+    state.apiKey = apiKeyInput.value.trim();
+    if (persistKeyChk.checked) {
+      localStorage.setItem('gemini_foundry_key', state.apiKey);
+      sessionStorage.removeItem('gemini_foundry_key');
+    } else {
+      sessionStorage.setItem('gemini_foundry_key', state.apiKey);
+      localStorage.removeItem('gemini_foundry_key');
+    }
+  }
+  apiKeyInput.addEventListener('input', syncApiKey);
+  persistKeyChk.addEventListener('change', syncApiKey);
+  modelSelect.addEventListener('change', (e) => state.model = e.target.value);
+
+  // ==========================================
+  // 2. WEB SPEECH API TTS + VISOR ENVELOPE SYNC
+  // ==========================================
+  let availableVoices = [];
+  function loadVoices() {
+    if ('speechSynthesis' in window) {
+      availableVoices = window.speechSynthesis.getVoices();
+    }
+  }
+  loadVoices();
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+  }
+
+  function cleanTextForSpeech(raw) {
+    return raw
+      .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/[*#_~>\[\]]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+    state.speechEnergy = 0;
+    if (state.agentStatus === 'SPEAKING') setStatus('IDLE');
+  }
+
+  function speakText(text, agent) {
+    if (!state.voiceEnabled || !('speechSynthesis' in window)) {
+      setStatus('IDLE');
+      return;
+    }
+
+    const spoken = cleanTextForSpeech(text);
+    if (!spoken) {
+      setStatus('IDLE');
+      return;
+    }
+
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(spoken);
+    const profile = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+
+    // Pick a crisp English voice if available, distributed deterministically by archetype
+    const enVoices = availableVoices.filter(v => v.lang.startsWith('en'));
+    if (enVoices.length > 0) {
+      const idx = Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype);
+      utterance.voice = enVoices[Math.abs(idx) % enVoices.length];
+    }
+
+    utterance.pitch = profile.pitch;
+    utterance.rate = profile.rate;
+
+    utterance.onstart = () => {
+      setStatus('SPEAKING');
+      state.speechEnergy = 0.85;
+    };
+
+    // Word boundary pulses spike the shader waveform at each syllable/word onset
+    utterance.onboundary = (event) => {
+      if (event.name === 'word') {
+        state.speechEnergy = 0.75 + Math.random() * 0.35;
+      }
+    };
+
+    utterance.onend = () => {
+      state.speechEnergy = 0;
+      setStatus('IDLE');
+    };
+
+    utterance.onerror = () => {
+      state.speechEnergy = 0;
+      setStatus('IDLE');
+    };
+
+    window.speechSynthesis.speak(utterance);
+  }
+
+  const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+  voiceToggleBtn.addEventListener('click', () => {
+    state.voiceEnabled = !state.voiceEnabled;
+    voiceToggleBtn.textContent = state.voiceEnabled ? '🔊 Voice: ON' : '🔇 Voice: OFF';
+    voiceToggleBtn.classList.toggle('active-toggle', state.voiceEnabled);
+    if (!state.voiceEnabled) stopSpeaking();
+  });
+
+  document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
+
+  // ==========================================
+  // 3. DYNAMIC GEMINI MODEL DISCOVERY & API
+  // ==========================================
+  async function fetchAvailableModels() {
+    syncApiKey();
+    if (!state.apiKey) {
+      alert('Please enter your Gemini API key first.');
+      return;
+    }
+    const btn = document.getElementById('fetchModelsBtn');
+    btn.disabled = true;
+    btn.textContent = 'Loading...';
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.apiKey)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+      const data = await res.json();
+
+      const valid = (data.models || [])
+        .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+        .map(m => m.name.replace('models/', ''))
+        .filter(name => /gemini-(3|4)/i.test(name) && !/(image|tts|live|transcribe|omni)/i.test(name));
+
+      if (valid.length > 0) {
+        valid.sort((a, b) => {
+          const score = (n) => n.includes('flash-lite') ? 1 : n.includes('flash') ? 2 : n.includes('argon') ? 3 : 4;
+          return score(a) - score(b);
+        });
+
+        modelSelect.innerHTML = '';
+        valid.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          modelSelect.appendChild(opt);
+        });
+        state.model = valid[0];
+        modelSelect.value = state.model;
+        addSystemNote(`Loaded ${valid.length} models. Auto-selected ${state.model} for speed & token efficiency.`);
+      }
+    } catch (err) {
+      alert(`Failed to retrieve models: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Fetch Models';
+    }
+  }
+  document.getElementById('fetchModelsBtn').addEventListener('click', fetchAvailableModels);
+
+  async function generateAgentBlueprint(rolePrompt) {
+    if (!state.apiKey) {
+      return {
+        name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Custom Agent',
+        role: rolePrompt,
+        specialty: `Specialized assistant for ${rolePrompt}`,
+        archetype: pickArchetypeFromText(rolePrompt),
+        primaryColor: '#' + Math.floor(Math.random()*0xffffff).toString(16).padStart(6, '0'),
+        secondaryColor: '#38bdf8',
+        symbolCount: 5,
+        systemPrompt: `You are an expert ${rolePrompt}. Provide direct, accurate, token-efficient responses.`
+      };
+    }
+
+    const schemaPrompt = `Create a compact JSON profile for an AI agent with role: "${rolePrompt}".
+Return ONLY valid JSON with keys:
+- "name": short 2-word agent title
+- "role": clean role label
+- "specialty": 6-word summary
+- "archetype": one of ["coder", "architect", "analyst", "creative", "guardian"]
+- "primaryColor": vibrant hex color matching the role
+- "secondaryColor": contrasting hex accent
+- "symbolCount": integer 3 to 7
+- "systemPrompt": concise 2-sentence system instruction enforcing brevity and domain expertise.`;
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: schemaPrompt }] }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.4,
+          maxOutputTokens: 220
+        }
+      })
+    });
+
+    if (!res.ok) throw new Error(`Blueprint API error (${res.status})`);
+    const data = await res.json();
+    if (data.usageMetadata?.totalTokenCount) {
+      state.totalTokens += data.usageMetadata.totalTokenCount;
+    }
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+    return JSON.parse(raw);
+  }
+
+  function pickArchetypeFromText(txt) {
+    const t = txt.toLowerCase();
+    if (/(code|dev|program|software|web|engineer)/.test(t)) return 'coder';
+    if (/(data|science|math|research|bio|astro|analy)/.test(t)) return 'analyst';
+    if (/(art|write|design|music|story|creative)/.test(t)) return 'creative';
+    if (/(sec|guard|medic|ops|audit|protect)/.test(t)) return 'guardian';
+    return 'architect';
+  }
+
+  async function streamAgentReply(agent, onChunk) {
+    if (!state.apiKey) {
+      throw new Error('Missing API key. Enter your Gemini API key in the top bar.');
+    }
+
+    const trimmedHistory = agent.history
+      .filter(m => m.role === 'user' || m.role === 'model')
+      .slice(-MAX_HISTORY_TURNS)
+      .map(msg => ({
+        role: msg.role,
+        parts: [{ text: msg.text }]
+      }));
+
+    const payload = {
+      systemInstruction: {
+        parts: [{ text: `${agent.systemPrompt} Be direct, structured, and concise to minimize token usage.` }]
+      },
+      contents: trimmedHistory,
+      generationConfig: {
+        temperature: 0.6,
+        maxOutputTokens: 1024
+      }
+    };
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.apiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    if (!res.ok) {
+      const errText = await res.text();
+      throw new Error(`API Error ${res.status}: ${errText}`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const lines = buffer.split('\n');
+      buffer = lines.pop() || '';
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const jsonStr = line.slice(6).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const chunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (chunk) onChunk(chunk);
+          if (parsed.usageMetadata) {
+            state.totalTokens += (parsed.usageMetadata.candidatesTokenCount || 0) + (parsed.usageMetadata.promptTokenCount || 0);
+          }
+        } catch (_) {}
+      }
+    }
+  }
+
+  // ==========================================
+  // 4. CUSTOM GLSL SHADERS & WEBGL AVATAR ENGINE
+  // ==========================================
+  const container = document.getElementById('webgl-container');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, container.clientWidth / container.clientHeight, 0.1, 100);
+  camera.position.set(0, 0.55, 5.1);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  container.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enablePan = false;
+  controls.minDistance = 3;
+  controls.maxDistance = 9;
+
+  // Lighting
+  scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 1.5);
+  keyLight.position.set(4, 6, 5);
+  scene.add(keyLight);
+  const rimLight = new THREE.PointLight(0x38bdf8, 2.5, 12);
+  rimLight.position.set(-3, -2, -3);
+  scene.add(rimLight);
+
+  // Subtle Grid Floor
+  const grid = new THREE.GridHelper(12, 24, 0x1e293b, 0x0b1220);
+  grid.position.y = -1.85;
+  scene.add(grid);
+
+  // --- GLSL SHADER 1: Holographic Fresnel + Scanline Energy Chassis ---
+  const holoVertexShader = /* glsl */ `
+    varying vec3 vNormalW;
+    varying vec3 vViewDir;
+    varying vec3 vLocalPos;
+    uniform float uTime;
+    uniform float uPulse;
+
+    void main() {
+      vLocalPos = position;
+      // Subtle breathing vertex displacement synced to energy pulse
+      vec3 displaced = position + normal * (sin(uTime * 3.0 + position.y * 5.0) * 0.018 * (1.0 + uPulse * 1.5));
+      vec4 worldPos = modelMatrix * vec4(displaced, 1.0);
+      vNormalW = normalize(mat3(modelMatrix) * normal);
+      vViewDir = normalize(cameraPosition - worldPos.xyz);
+      gl_Position = projectionMatrix * viewMatrix * worldPos;
+    }
+  `;
+
+  const holoFragmentShader = /* glsl */ `
+    varying vec3 vNormalW;
+    varying vec3 vViewDir;
+    varying vec3 vLocalPos;
+    uniform vec3 uPrimaryColor;
+    uniform vec3 uSecondaryColor;
+    uniform float uTime;
+    uniform float uPulse;
+    uniform float uAlphaBase;
+
+    void main() {
+      float ndotv = abs(dot(normalize(vNormalW), normalize(vViewDir)));
+      float fresnel = pow(1.0 - ndotv, 2.4);
+
+      // Animated horizontal holographic scanlines
+      float scan = 0.85 + 0.15 * sin(vLocalPos.y * 32.0 - uTime * 5.0);
+
+      // Travelling energy wave
+      float wave = smoothstep(0.4, 1.0, sin(vLocalPos.y * 4.0 - uTime * 2.5));
+      vec3 baseCol = mix(uPrimaryColor * 0.45, uSecondaryColor, fresnel + wave * 0.25);
+
+      // Rim glow boost when thinking or speaking
+      vec3 rimGlow = uSecondaryColor * fresnel * (1.4 + uPulse * 1.8);
+      vec3 finalColor = (baseCol + rimGlow) * scan;
+
+      float alpha = clamp(uAlphaBase + fresnel * 0.65 + uPulse * 0.15, 0.15, 0.96);
+      gl_FragColor = vec4(finalColor, alpha);
+    }
+  `;
+
+  // --- GLSL SHADER 2: Voice-Reactive Optical Visor Waveform ---
+  const visorVertexShader = /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `;
+
+  const visorFragmentShader = /* glsl */ `
+    varying vec2 vUv;
+    uniform vec3 uGlowColor;
+    uniform float uTime;
+    uniform float uSpeechAmp;
+
+    void main() {
+      // Normalized coordinates centered at (0,0)
+      vec2 p = vUv * 2.0 - 1.0;
+
+      // Multi-harmonic voice waveform across X
+      float freq1 = sin(p.x * 10.0 + uTime * 18.0);
+      float freq2 = cos(p.x * 22.0 - uTime * 26.0);
+      float envelope = (1.0 - p.x * p.x); // taper at visor edges
+      float waveY = (freq1 * 0.6 + freq2 * 0.4) * uSpeechAmp * 0.65 * envelope;
+
+      float dist = abs(p.y - waveY);
+      float coreLine = smoothstep(0.24 + uSpeechAmp * 0.18, 0.02, dist);
+      float outerGlow = smoothstep(0.95, 0.0, dist) * 0.55;
+
+      vec3 col = mix(uGlowColor, vec3(1.0), coreLine * 0.85);
+      float alpha = clamp(coreLine + outerGlow, 0.2, 1.0);
+      gl_FragColor = vec4(col * (1.2 + uSpeechAmp * 1.1), alpha);
+    }
+  `;
+
+  let currentAvatarGroup = null;
+  let avatarAnimParts = {
+    core: null,
+    shell: null,
+    visor: null,
+    ring: null,
+    orbiters: [],
+    coreUniforms: null,
+    shellUniforms: null,
+    visorUniforms: null
+  };
+
+  function buildProceduralAvatar(agent) {
+    if (currentAvatarGroup) {
+      scene.remove(currentAvatarGroup);
+      currentAvatarGroup.traverse(obj => {
+        if (obj.geometry) obj.geometry.dispose();
+        if (obj.material) obj.material.dispose();
+      });
+    }
+
+    const group = new THREE.Group();
+    const pColor = new THREE.Color(agent.primaryColor || '#38bdf8');
+    const sColor = new THREE.Color(agent.secondaryColor || '#818cf8');
+    rimLight.color.copy(pColor);
+
+    const coreUniforms = {
+      uPrimaryColor: { value: pColor },
+      uSecondaryColor: { value: sColor },
+      uTime: { value: 0 },
+      uPulse: { value: 0 },
+      uAlphaBase: { value: 0.78 }
+    };
+
+    const shellUniforms = {
+      uPrimaryColor: { value: sColor },
+      uSecondaryColor: { value: pColor },
+      uTime: { value: 0 },
+      uPulse: { value: 0 },
+      uAlphaBase: { value: 0.14 }
+    };
+
+    const coreMat = new THREE.ShaderMaterial({
+      vertexShader: holoVertexShader,
+      fragmentShader: holoFragmentShader,
+      uniforms: coreUniforms,
+      transparent: true
+    });
+
+    const shellMat = new THREE.ShaderMaterial({
+      vertexShader: holoVertexShader,
+      fragmentShader: holoFragmentShader,
+      uniforms: shellUniforms,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      wireframe: true
+    });
+
+    const symbolMat = new THREE.MeshStandardMaterial({
+      color: sColor,
+      emissive: pColor,
+      emissiveIntensity: 0.55,
+      metalness: 0.4,
+      roughness: 0.2
+    });
+
+    // 1. Core Chassis Geometry by Archetype
+    let coreGeo;
+    switch (agent.archetype) {
+      case 'coder':
+        coreGeo = new THREE.BoxGeometry(1.12, 1.12, 1.12, 8, 8, 8);
+        break;
+      case 'analyst':
+        coreGeo = new THREE.IcosahedronGeometry(0.86, 2);
+        break;
+      case 'creative':
+        coreGeo = new THREE.TorusKnotGeometry(0.6, 0.21, 96, 16);
+        break;
+      case 'guardian':
+        coreGeo = new THREE.OctahedronGeometry(0.92, 1);
+        break;
+      default:
+        coreGeo = new THREE.DodecahedronGeometry(0.86, 1);
+    }
+
+    const coreMesh = new THREE.Mesh(coreGeo, coreMat);
+    const shellMesh = new THREE.Mesh(coreGeo, shellMat);
+    shellMesh.scale.setScalar(1.24);
+    group.add(coreMesh, shellMesh);
+
+    // 2. Voice-Synced GLSL Optical Visor
+    const visorUniforms = {
+      uGlowColor: { value: sColor.clone().lerp(new THREE.Color('#ffffff'), 0.45) },
+      uTime: { value: 0 },
+      uSpeechAmp: { value: 0.05 }
+    };
+    const visorMat = new THREE.ShaderMaterial({
+      vertexShader: visorVertexShader,
+      fragmentShader: visorFragmentShader,
+      uniforms: visorUniforms,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    const visorGeo = new THREE.PlaneGeometry(0.88, 0.26, 16, 4);
+    const visorMesh = new THREE.Mesh(visorGeo, visorMat);
+    visorMesh.position.set(0, 0.08, 0.92);
+    group.add(visorMesh);
+
+    // 3. Orbital Role Ring
+    const ringGeo = new THREE.TorusGeometry(1.58, 0.022, 12, 72);
+    ringGeo.rotateX(Math.PI / 2.4);
+    const ringMesh = new THREE.Mesh(ringGeo, symbolMat);
+    group.add(ringMesh);
+
+    // 4. Orbiting Role-Specific Symbols
+    const orbiters = [];
+    const count = Math.min(Math.max(agent.symbolCount || 4, 3), 8);
+    for (let i = 0; i < count; i++) {
+      let symGeo;
+      if (agent.archetype === 'coder') symGeo = new THREE.BoxGeometry(0.22, 0.22, 0.22);
+      else if (agent.archetype === 'analyst') symGeo = new THREE.SphereGeometry(0.14, 14, 14);
+      else if (agent.archetype === 'creative') symGeo = new THREE.TorusGeometry(0.14, 0.05, 8, 20);
+      else if (agent.archetype === 'guardian') symGeo = new THREE.ConeGeometry(0.15, 0.3, 4);
+      else symGeo = new THREE.OctahedronGeometry(0.16, 0);
+
+      const orb = new THREE.Mesh(symGeo, symbolMat);
+      const angle = (i / count) * Math.PI * 2;
+      orb.userData = { angle, radius: 1.66, speed: 0.8 + (i % 2) * 0.3, yOffset: (i % 2 === 0 ? 0.24 : -0.24) };
+      group.add(orb);
+      orbiters.push(orb);
+    }
+
+    scene.add(group);
+    currentAvatarGroup = group;
+    avatarAnimParts = {
+      core: coreMesh,
+      shell: shellMesh,
+      visor: visorMesh,
+      ring: ringMesh,
+      orbiters,
+      coreUniforms,
+      shellUniforms,
+      visorUniforms
+    };
+  }
+
+  // Render & Shader Animation Loop
+  const clock = new THREE.Clock();
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    if (currentAvatarGroup && avatarAnimParts.core) {
+      const isThinking = state.agentStatus === 'THINKING';
+      const isSpeaking = state.agentStatus === 'SPEAKING';
+      const speedMult = isThinking ? 3.0 : isSpeaking ? 1.6 : 0.7;
+
+      // Smooth decay for speech syllable peaks + natural vocal cadence floor while speaking
+      if (isSpeaking) {
+        const cadence = 0.45 + 0.35 * Math.abs(Math.sin(t * 11.0)) * Math.abs(Math.cos(t * 4.3));
+        state.speechEnergy = Math.max(cadence, state.speechEnergy * 0.9);
+      } else if (isThinking) {
+        state.speechEnergy = 0.25 + 0.15 * Math.sin(t * 14.0);
+      } else {
+        state.speechEnergy *= 0.85;
+      }
+
+      const targetPulse = isThinking ? 0.9 : isSpeaking ? state.speechEnergy : 0.08;
+
+      // Update GLSL uniforms
+      avatarAnimParts.coreUniforms.uTime.value = t;
+      avatarAnimParts.coreUniforms.uPulse.value = targetPulse;
+      avatarAnimParts.shellUniforms.uTime.value = t;
+      avatarAnimParts.shellUniforms.uPulse.value = targetPulse;
+
+      avatarAnimParts.visorUniforms.uTime.value = t;
+      avatarAnimParts.visorUniforms.uSpeechAmp.value = Math.max(0.04, state.speechEnergy);
+
+      // Gentle float & kinetic rotation
+      currentAvatarGroup.position.y = Math.sin(t * 2.0) * 0.11;
+      avatarAnimParts.core.rotation.y += 0.007 * speedMult;
+      avatarAnimParts.shell.rotation.y -= 0.011 * speedMult;
+      avatarAnimParts.shell.rotation.x = Math.sin(t * 0.8) * 0.18;
+      avatarAnimParts.ring.rotation.z += 0.01 * speedMult;
+
+      // Orbiting Role Symbols
+      avatarAnimParts.orbiters.forEach((orb, idx) => {
+        const a = orb.userData.angle + t * orb.userData.speed * speedMult;
+        orb.position.x = Math.cos(a) * orb.userData.radius;
+        orb.position.z = Math.sin(a) * orb.userData.radius;
+        orb.position.y = orb.userData.yOffset + Math.sin(t * 3 + idx) * 0.12;
+        orb.rotation.x += 0.02 * speedMult;
+        orb.rotation.y += 0.03 * speedMult;
+      });
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    if (!container.clientWidth || !container.clientHeight) return;
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  // ==========================================
+  // 5. UI TABS, CHAT & AGENT SWITCHING
+  // ==========================================
+  const tabsBar = document.getElementById('tabsBar');
+  const messagesContainer = document.getElementById('messagesContainer');
+  const hudName = document.getElementById('hudName');
+  const hudRole = document.getElementById('hudRole');
+  const hudStatus = document.getElementById('hudStatus');
+  const ctxCount = document.getElementById('ctxCount');
+  const tokenCounter = document.getElementById('tokenCounter');
+
+  function getActiveAgent() {
+    return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
+  }
+
+  function setStatus(status) {
+    state.agentStatus = status;
+    hudStatus.textContent = status;
+    hudStatus.className = 'status-pill' +
+      (status === 'THINKING' ? ' thinking' : status === 'SPEAKING' ? ' speaking' : '');
+  }
+
+  function renderTabs() {
+    tabsBar.innerHTML = '';
+    state.agents.forEach(agent => {
+      const tab = document.createElement('div');
+      tab.className = 'tab' + (agent.id === state.activeAgentId ? ' active' : '');
+      tab.innerHTML = `
+        <span class="tab-dot" style="background:${agent.primaryColor}"></span>
+        <span>${agent.name}</span>
+        ${state.agents.length > 1 ? `<span class="tab-close" data-id="${agent.id}" title="Close agent">×</span>` : ''}
+      `;
+      tab.addEventListener('click', (e) => {
+        if (e.target.classList.contains('tab-close')) {
+          removeAgent(e.target.dataset.id);
+        } else {
+          switchAgent(agent.id);
+        }
+      });
+      tabsBar.appendChild(tab);
+    });
+  }
+
+  function renderMessages() {
+    const agent = getActiveAgent();
+    messagesContainer.innerHTML = '';
+    agent.history.forEach(m => {
+      const div = document.createElement('div');
+      div.className = `msg ${m.role === 'user' ? 'user' : m.role === 'system' ? 'system' : 'agent'}`;
+
+      const textSpan = document.createElement('div');
+      textSpan.textContent = m.text;
+      div.appendChild(textSpan);
+
+      if (m.role === 'model' && m.text) {
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'speak-replay-btn';
+        replayBtn.textContent = '▶ Speak';
+        replayBtn.addEventListener('click', () => speakText(m.text, agent));
+        div.appendChild(replayBtn);
+      }
+
+      messagesContainer.appendChild(div);
+    });
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    updateTelemetry();
+  }
+
+  function addSystemNote(text) {
+    const agent = getActiveAgent();
+    agent.history.push({ role: 'system', text });
+    renderMessages();
+  }
+
+  function updateTelemetry() {
+    const agent = getActiveAgent();
+    const activeTurns = Math.min(agent.history.filter(m => m.role !== 'system').length, MAX_HISTORY_TURNS);
+    ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS} msgs`;
+    tokenCounter.textContent = state.totalTokens.toLocaleString();
+  }
+
+  function switchAgent(id) {
+    stopSpeaking();
+    state.activeAgentId = id;
+    const agent = getActiveAgent();
+    document.documentElement.style.setProperty('--accent', agent.primaryColor);
+    hudName.textContent = agent.name;
+    hudRole.textContent = `${agent.role} • ${agent.specialty}`;
+    renderTabs();
+    renderMessages();
+    buildProceduralAvatar(agent);
+  }
+
+  function removeAgent(id) {
+    if (state.agents.length <= 1) return;
+    state.agents = state.agents.filter(a => a.id !== id);
+    if (state.activeAgentId === id) {
+      switchAgent(state.agents[0].id);
+    } else {
+      renderTabs();
+    }
+  }
+
+  // Raise New Agent Form
+  document.getElementById('spawnForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const roleInput = document.getElementById('newRoleInput');
+    const spawnBtn = document.getElementById('spawnBtn');
+    const roleText = roleInput.value.trim();
+    if (!roleText) return;
+
+    spawnBtn.disabled = true;
+    spawnBtn.textContent = 'Synthesizing...';
+    setStatus('THINKING');
+
+    try {
+      const bp = await generateAgentBlueprint(roleText);
+      const greeting = `${bp.name} online. Ready to assist with ${bp.role}.`;
+      const newAgent = {
+        id: 'agent-' + Date.now(),
+        name: bp.name || 'Specialist',
+        role: bp.role || roleText,
+        specialty: bp.specialty || roleText,
+        archetype: bp.archetype || 'architect',
+        primaryColor: bp.primaryColor || '#38bdf8',
+        secondaryColor: bp.secondaryColor || '#a855f7',
+        symbolCount: bp.symbolCount || 4,
+        systemPrompt: bp.systemPrompt || `You are a ${roleText}.`,
+        history: [{ role: 'model', text: greeting }]
+      };
+      state.agents.push(newAgent);
+      roleInput.value = '';
+      switchAgent(newAgent.id);
+      speakText(greeting, newAgent);
+    } catch (err) {
+      alert(`Error creating agent: ${err.message}`);
+      setStatus('IDLE');
+    } finally {
+      spawnBtn.disabled = false;
+      spawnBtn.textContent = '+ Raise Agent';
+    }
+  });
+
+  // Chat Form Submission
+  const chatInput = document.getElementById('chatInput');
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    }
+  });
+
+  document.getElementById('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+
+    stopSpeaking();
+    const agent = getActiveAgent();
+    chatInput.value = '';
+    agent.history.push({ role: 'user', text });
+
+    const replyObj = { role: 'model', text: '' };
+    agent.history.push(replyObj);
+    renderMessages();
+
+    const msgNodes = messagesContainer.querySelectorAll('.msg.agent');
+    const activeBubble = msgNodes[msgNodes.length - 1].firstChild;
+
+    setStatus('THINKING');
+    try {
+      await streamAgentReply(agent, (chunk) => {
+        replyObj.text += chunk;
+        activeBubble.textContent = replyObj.text;
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+      });
+      renderMessages(); // Re-render to attach the Replay Voice button
+      speakText(replyObj.text, agent);
+    } catch (err) {
+      replyObj.text = `⚠️ ${err.message}`;
+      activeBubble.textContent = replyObj.text;
+      setStatus('IDLE');
+    } finally {
+      updateTelemetry();
+    }
+  });
+
+  document.getElementById('clearChatBtn').addEventListener('click', () => {
+    stopSpeaking();
+    const agent = getActiveAgent();
+    agent.history = [{ role: 'model', text: `${agent.name} context cleared.` }];
+    renderMessages();
+  });
+
+  // Initialize first agent
+  switchAgent(state.activeAgentId);
+</script>
+</body>
+</html>
