@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Agent Foundry 3D — Cybernetic Humanoid Mesh</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Agent Foundry 3D — Sandboxed Cybernetic Mesh</title>
+  <!-- Client-side PDF & ZIP generators for agent artifacts -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
     :root {
       --bg-dark: #060a12;
@@ -27,6 +30,7 @@
       background: var(--bg-dark);
       color: var(--text-main);
       height: 100vh;
+      height: 100dvh;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -36,36 +40,37 @@
     header {
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
-      padding: 8px 14px;
+      padding: 6px 12px;
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       align-items: center;
       justify-content: space-between;
       z-index: 10;
+      flex-shrink: 0;
     }
     .brand {
       font-weight: 700;
-      font-size: 0.98rem;
+      font-size: 0.92rem;
       letter-spacing: 0.6px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 6px;
       color: var(--accent);
     }
     .api-controls {
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 5px;
       align-items: center;
     }
     input, select, button {
       background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--text-main);
-      padding: 5px 9px;
+      padding: 4px 8px;
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
@@ -87,9 +92,14 @@
       color: var(--success);
       background: rgba(16, 185, 129, 0.12);
     }
+    button.sandbox-mounted {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+    }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .persist-label {
-      font-size: 0.74rem;
+      font-size: 0.72rem;
       color: var(--text-dim);
       display: flex;
       align-items: center;
@@ -100,12 +110,10 @@
     /* Split Workspace */
     main {
       flex: 1;
+      min-height: 0;
       display: grid;
       grid-template-columns: 1.08fr 0.92fr;
       overflow: hidden;
-    }
-    @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; grid-template-rows: 50% 50%; }
     }
 
     /* Left Pane: Multi-Agent WebGL Stage + Roster Cards + Spawn Bar */
@@ -116,11 +124,12 @@
       display: flex;
       flex-direction: column;
       overflow: hidden;
+      min-height: 0;
     }
     #webgl-container {
       flex: 1;
       width: 100%;
-      min-height: 220px;
+      min-height: 160px;
       position: relative;
       cursor: grab;
     }
@@ -128,9 +137,9 @@
 
     .agent-hud {
       position: absolute;
-      top: 12px;
-      left: 12px;
-      right: 12px;
+      top: 10px;
+      left: 10px;
+      right: 10px;
       pointer-events: none;
       display: flex;
       justify-content: space-between;
@@ -141,17 +150,17 @@
       background: rgba(14, 21, 35, 0.85);
       backdrop-filter: blur(8px);
       border: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 6px 10px;
       border-radius: 8px;
       pointer-events: auto;
     }
-    .hud-badge h2 { font-size: 0.96rem; color: #fff; }
-    .hud-badge p { font-size: 0.75rem; color: var(--accent); margin-top: 2px; }
-    .hud-hint { font-size: 0.7rem; color: var(--text-dim); margin-top: 4px; }
+    .hud-badge h2 { font-size: 0.9rem; color: #fff; }
+    .hud-badge p { font-size: 0.72rem; color: var(--accent); margin-top: 2px; }
+    .hud-hint { font-size: 0.68rem; color: var(--text-dim); margin-top: 3px; }
 
     .status-pill {
-      font-size: 0.7rem;
-      padding: 4px 10px;
+      font-size: 0.68rem;
+      padding: 3px 9px;
       border-radius: 999px;
       background: rgba(16, 185, 129, 0.15);
       border: 1px solid rgba(16, 185, 129, 0.4);
@@ -180,22 +189,23 @@
     .roster-strip {
       background: rgba(10, 15, 26, 0.92);
       border-top: 1px solid var(--border);
-      padding: 8px 10px;
+      padding: 6px 8px;
       display: flex;
-      gap: 8px;
+      gap: 6px;
       overflow-x: auto;
       z-index: 5;
+      flex-shrink: 0;
     }
     .agent-card {
-      min-width: 172px;
-      max-width: 205px;
+      min-width: 158px;
+      max-width: 195px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 8px;
-      padding: 7px 9px;
+      padding: 5px 8px;
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 4px;
       cursor: pointer;
       transition: all 0.15s ease;
       flex-shrink: 0;
@@ -218,8 +228,8 @@
     .card-title {
       display: flex;
       align-items: center;
-      gap: 6px;
-      font-size: 0.8rem;
+      gap: 5px;
+      font-size: 0.78rem;
       font-weight: 700;
       color: #fff;
       overflow: hidden;
@@ -227,7 +237,7 @@
       white-space: nowrap;
     }
     .card-role {
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       color: var(--text-dim);
       overflow: hidden;
       text-overflow: ellipsis;
@@ -236,24 +246,25 @@
     .card-actions {
       display: flex;
       gap: 4px;
-      margin-top: 2px;
+      margin-top: 1px;
     }
     .card-actions button {
       flex: 1;
-      padding: 3px 6px;
-      font-size: 0.68rem;
+      padding: 2px 5px;
+      font-size: 0.66rem;
     }
 
     /* Spawn Form */
     .spawn-bar {
       background: rgba(14, 21, 35, 0.96);
       border-top: 1px solid var(--border);
-      padding: 8px 12px;
+      padding: 6px 10px;
       display: flex;
-      gap: 8px;
+      gap: 6px;
       z-index: 5;
+      flex-shrink: 0;
     }
-    .spawn-bar input { flex: 1; }
+    .spawn-bar input { flex: 1; min-width: 0; }
 
     /* Right Pane: Agent Tabs, Task Bar & Chat */
     .chat-pane {
@@ -262,26 +273,28 @@
       background: var(--bg-panel);
       overflow: hidden;
       position: relative;
+      min-height: 0;
     }
     .tabs-bar {
       display: flex;
       align-items: center;
       gap: 4px;
-      padding: 8px 10px 0;
+      padding: 6px 8px 0;
       background: var(--bg-dark);
       border-bottom: 1px solid var(--border);
       overflow-x: auto;
+      flex-shrink: 0;
     }
     .tab {
       display: flex;
       align-items: center;
-      gap: 7px;
-      padding: 7px 11px;
+      gap: 6px;
+      padding: 6px 10px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-bottom: none;
       border-radius: 8px 8px 0 0;
-      font-size: 0.8rem;
+      font-size: 0.78rem;
       color: var(--text-dim);
       cursor: pointer;
       white-space: nowrap;
@@ -295,13 +308,13 @@
     }
     .tab.asleep { opacity: 0.65; }
     .tab-add-btn {
-      padding: 5px 10px;
+      padding: 4px 9px;
       margin-bottom: 3px;
       background: rgba(56, 189, 248, 0.14);
       border: 1px dashed var(--accent);
       color: var(--accent);
       border-radius: 6px;
-      font-size: 0.82rem;
+      font-size: 0.78rem;
       font-weight: 700;
       cursor: pointer;
       flex-shrink: 0;
@@ -325,55 +338,60 @@
     /* Inline Quick-Spawn Popover inside Right Pane */
     .quick-spawn-drawer {
       display: none;
-      padding: 9px 12px;
+      padding: 7px 10px;
       background: #131d31;
       border-bottom: 1px solid var(--accent);
       gap: 6px;
       align-items: center;
+      flex-shrink: 0;
     }
     .quick-spawn-drawer.open { display: flex; }
-    .quick-spawn-drawer input { flex: 1; }
+    .quick-spawn-drawer input { flex: 1; min-width: 0; }
 
     /* Telemetry & Quick Task Strip */
     .telemetry-bar {
-      padding: 6px 12px;
+      padding: 5px 10px;
       background: rgba(21, 31, 50, 0.75);
       border-bottom: 1px solid var(--border);
-      font-size: 0.73rem;
+      font-size: 0.71rem;
       color: var(--text-dim);
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
       justify-content: space-between;
       align-items: center;
+      flex-shrink: 0;
     }
     .telemetry-bar span b { color: var(--text-main); }
 
     .task-bar {
-      padding: 7px 12px;
+      padding: 6px 10px;
       background: rgba(10, 15, 26, 0.65);
       border-bottom: 1px solid var(--border);
       display: flex;
       gap: 6px;
       align-items: center;
+      flex-shrink: 0;
     }
-    .task-bar input { flex: 1; font-size: 0.8rem; }
+    .task-bar input { flex: 1; min-width: 0; font-size: 0.78rem; }
 
     /* Messages */
     .messages {
       flex: 1;
+      min-height: 0;
       overflow-y: auto;
-      padding: 14px;
+      padding: 10px 12px;
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 8px;
+      -webkit-overflow-scrolling: touch;
     }
     .msg {
-      max-width: 88%;
-      padding: 9px 13px;
+      max-width: 90%;
+      padding: 8px 12px;
       border-radius: 10px;
-      font-size: 0.88rem;
-      line-height: 1.46;
+      font-size: 0.85rem;
+      line-height: 1.44;
       white-space: pre-wrap;
       word-wrap: break-word;
     }
@@ -396,7 +414,7 @@
       background: rgba(168, 85, 247, 0.12);
       border: 1px solid rgba(168, 85, 247, 0.45);
       color: #e9d5ff;
-      font-size: 0.82rem;
+      font-size: 0.79rem;
     }
     .msg.agent {
       align-self: flex-start;
@@ -406,11 +424,34 @@
     }
     .msg.system {
       align-self: center;
-      font-size: 0.76rem;
+      font-size: 0.74rem;
       color: var(--text-dim);
       background: transparent;
       border: 1px dashed var(--border);
     }
+
+    /* Artifact Download & Sandbox Badges inside Chat */
+    .artifact-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(255,255,255,0.08);
+    }
+    .artifact-btn {
+      padding: 3px 8px;
+      font-size: 0.71rem;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .artifact-btn:hover { background: rgba(16, 185, 129, 0.3); color: #fff; }
+
     .speak-replay-btn {
       display: inline-block;
       margin-top: 6px;
@@ -426,23 +467,23 @@
     /* @mention Autocomplete Popup */
     .mention-popup {
       position: absolute;
-      bottom: 58px;
-      left: 12px;
-      right: 12px;
+      bottom: 54px;
+      left: 10px;
+      right: 10px;
       background: #131d31;
       border: 1px solid var(--accent);
       border-radius: 8px;
       box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
       display: none;
       flex-direction: column;
-      max-height: 170px;
+      max-height: 160px;
       overflow-y: auto;
       z-index: 20;
     }
     .mention-popup.open { display: flex; }
     .mention-item {
       padding: 7px 12px;
-      font-size: 0.82rem;
+      font-size: 0.8rem;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -456,26 +497,52 @@
 
     /* Chat Input */
     .chat-input-area {
-      padding: 10px 12px;
+      padding: 8px 10px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
       border-top: 1px solid var(--border);
       display: flex;
-      gap: 8px;
+      gap: 6px;
       background: var(--bg-dark);
+      flex-shrink: 0;
     }
     .chat-input-area textarea {
       flex: 1;
+      min-width: 0;
       background: var(--bg-card);
       border: 1px solid var(--border);
       color: var(--text-main);
       border-radius: 8px;
-      padding: 8px 10px;
+      padding: 7px 10px;
       font-family: inherit;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       resize: none;
-      height: 40px;
+      height: 38px;
       outline: none;
     }
     .chat-input-area textarea:focus { border-color: var(--accent); }
+
+    /* Mobile Responsive Tuning */
+    @media (max-width: 900px) {
+      main {
+        grid-template-columns: 1fr;
+        grid-template-rows: 40% 60%;
+      }
+      .stage-pane {
+        border-right: none;
+        border-bottom: 1px solid var(--border);
+      }
+      #webgl-container {
+        min-height: 110px;
+      }
+      .hud-badge {
+        padding: 4px 8px;
+      }
+      .hud-badge h2 { font-size: 0.82rem; }
+      .hud-badge p, .hud-hint { font-size: 0.65rem; }
+      .roster-strip { padding: 4px 6px; }
+      .agent-card { min-width: 140px; padding: 4px 7px; }
+      .spawn-bar, .task-bar, .chat-input-area { padding: 5px 8px; }
+    }
   </style>
 </head>
 <body>
@@ -485,7 +552,7 @@
     <span>◆ AGENT FOUNDRY 3D</span>
   </div>
   <form class="api-controls" onsubmit="return false;">
-    <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Gemini API Key..." size="16" />
+    <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Gemini API Key..." size="14" />
     <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
       <input type="checkbox" id="persistKeyChk" /> Save Key
     </label>
@@ -495,6 +562,7 @@
       <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
       <option value="gemini-4-argon">gemini-4-argon (Reasoning)</option>
     </select>
+    <button type="button" id="mountSandboxBtn" title="Mount a local folder so agents can read/write real files exclusively inside it">📁 Mount Sandbox</button>
     <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow agents to collaborate & spawn new specialists dynamically">🔗 Auto-Spawn: ON</button>
     <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
     <button type="button" id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
@@ -520,7 +588,7 @@
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'Astrophysicist')..." required />
+      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'PDF Analyst')..." required />
       <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
     </form>
   </section>
@@ -537,20 +605,20 @@
     </form>
 
     <div class="telemetry-bar">
-      <span>Saved Agents: <b id="agentCountBadge">1</b></span>
-      <span>Window: <b id="ctxCount">0/6 msgs</b></span>
+      <span>Agents: <b id="agentCountBadge">1</b></span>
+      <span>Window: <b id="ctxCount">0/6</b></span>
       <span>Tokens: <b id="tokenCounter">0</b></span>
-      <div style="display:flex; gap:5px;">
-        <button type="button" id="sleepToggleBtn" style="padding: 2px 8px; font-size: 0.72rem;">💤 Sleep</button>
-        <button type="button" id="stopSpeechBtn" style="padding: 2px 8px; font-size: 0.72rem;">Mute</button>
-        <button type="button" id="clearChatBtn" style="padding: 2px 8px; font-size: 0.72rem;">Clear Chat</button>
+      <div style="display:flex; gap:4px;">
+        <button type="button" id="sleepToggleBtn" style="padding: 2px 7px; font-size: 0.7rem;">💤 Sleep</button>
+        <button type="button" id="stopSpeechBtn" style="padding: 2px 7px; font-size: 0.7rem;">Mute</button>
+        <button type="button" id="clearChatBtn" style="padding: 2px 7px; font-size: 0.7rem;">Clear</button>
       </div>
     </div>
 
     <!-- Direct Task Assignment Bar -->
     <form class="task-bar" id="taskForm">
-      <input type="text" id="taskInput" placeholder="Assign task (or '@AgentName task', or '/spawn Role task')..." required />
-      <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign Task</button>
+      <input type="text" id="taskInput" placeholder="Assign task (e.g., 'Build a landing page & save as index.html' or 'Generate PDF report')..." required />
+      <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign</button>
     </form>
 
     <div class="messages" id="messagesContainer"></div>
@@ -559,7 +627,7 @@
     <div class="mention-popup" id="mentionPopup"></div>
 
     <form class="chat-input-area" id="chatForm">
-      <textarea id="chatInput" placeholder="Chat, type '@AgentName' to route, '/spawn Role' to raise inline, or ask active agent to hire a specialist..." required></textarea>
+      <textarea id="chatInput" placeholder="Ask to build files, PDFs, ZIP systems, or '@AgentName'..." required></textarea>
       <button type="submit" class="primary" id="sendBtn">Send</button>
     </form>
   </section>
@@ -579,7 +647,7 @@
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
   // ==========================================
-  // 1. PERSISTENT STATE, STORAGE & VOICE CONFIG
+  // 1. PERSISTENT STATE, SANDBOX & VOICE CONFIG
   // ==========================================
   const STORAGE_KEY = 'gemini_foundry_agents_v5';
   const MAX_HISTORY_TURNS = 6;
@@ -598,16 +666,16 @@
       id: 'agent-default-1',
       name: 'Architect Prime',
       role: 'System Architect',
-      specialty: 'Modular design, APIs, and scalable infrastructure',
+      specialty: 'Modular design, full-stack systems, PDFs & APIs',
       archetype: 'architect',
       primaryColor: '#56b4f9',
       secondaryColor: '#38f2ff',
       symbolCount: 4,
       sleeping: false,
       status: 'IDLE',
-      systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Give concise, high-signal, modular technical answers without fluff.',
+      systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Build working code files, multi-file ZIP systems, and formatted PDF documents on request.',
       history: [
-        { role: 'model', text: 'Architect Prime online. Raise additional android specialists via "+ New Agent", "/spawn Role", or the bottom-left bar—all progress saves automatically.' }
+        { role: 'model', text: 'Architect Prime online. Mount a local sandbox folder ("📁 Mount Sandbox") or ask me to generate downloadable code files, multi-file ZIP systems, or PDF reports directly.' }
       ]
     }
   ];
@@ -648,6 +716,7 @@
     agentMeshEnabled: true,
     speechEnergy: 0.0,
     activeRelayBeam: null,
+    sandboxHandle: null,
     agents: restored.agents
   };
 
@@ -664,7 +733,8 @@
         totalTokens: state.totalTokens
       }));
       if (saveStatusEl) {
-        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} • Click any android to focus`;
+        const sbTag = state.sandboxHandle ? ` • Sandbox: ${state.sandboxHandle.name}` : '';
+        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${sbTag}`;
       }
     } catch (e) {
       console.warn('Local storage save failed:', e);
@@ -702,7 +772,218 @@
   modelSelect.addEventListener('change', (e) => state.model = e.target.value);
 
   // ==========================================
-  // 2. WEB SPEECH API TTS + MOUTH/CORE SYNC
+  // 2. SANDBOX FOLDER ACCESS & ARTIFACT ENGINE
+  // ==========================================
+  const mountSandboxBtn = document.getElementById('mountSandboxBtn');
+
+  mountSandboxBtn.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      alert('Direct folder mounting is not supported in this browser. Agents will still generate downloadable files, ZIPs, and PDFs directly in chat.');
+      return;
+    }
+    try {
+      state.sandboxHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      mountSandboxBtn.textContent = `📁 Sandbox: ${state.sandboxHandle.name}`;
+      mountSandboxBtn.classList.add('sandbox-mounted');
+      persistAgents();
+      addSystemNote(`Mounted sandbox folder "${state.sandboxHandle.name}". Agents are strictly scoped inside this directory.`);
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        alert(`Sandbox mount failed: ${err.message}`);
+      }
+    }
+  });
+
+  function sanitizeSandboxParts(relativePath) {
+    return relativePath
+      .replace(/\\/g, '/')
+      .split('/')
+      .map(s => s.trim())
+      .filter(s => s && s !== '.' && s !== '..');
+  }
+
+  async function writeToSandbox(relativePath, data) {
+    if (!state.sandboxHandle) return false;
+    const parts = sanitizeSandboxParts(relativePath);
+    if (parts.length === 0) throw new Error('Invalid sandbox file path.');
+    const fileName = parts.pop();
+    let dir = state.sandboxHandle;
+    for (const folder of parts) {
+      dir = await dir.getDirectoryHandle(folder, { create: true });
+    }
+    const fileHandle = await dir.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(data);
+    await writable.close();
+    return true;
+  }
+
+  async function readFromSandbox(relativePath) {
+    if (!state.sandboxHandle) {
+      throw new Error('No sandbox folder mounted. Click "📁 Mount Sandbox" first.');
+    }
+    const parts = sanitizeSandboxParts(relativePath);
+    if (parts.length === 0) throw new Error('Invalid sandbox file path.');
+    const fileName = parts.pop();
+    let dir = state.sandboxHandle;
+    for (const folder of parts) {
+      dir = await dir.getDirectoryHandle(folder, { create: false });
+    }
+    const fileHandle = await dir.getFileHandle(fileName, { create: false });
+    const file = await fileHandle.getFile();
+    return await file.text();
+  }
+
+  function buildPdfBlob(title, bodyText) {
+    const jspdfLib = window.jspdf;
+    if (!jspdfLib?.jsPDF) {
+      throw new Error('jsPDF library failed to load.');
+    }
+    const doc = new jspdfLib.jsPDF({ unit: 'pt', format: 'a4' });
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const pageHeight = doc.internal.pageSize.getHeight();
+    const margin = 48;
+    const maxLineWidth = pageWidth - margin * 2;
+
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(16);
+    doc.text(title.replace(/\.pdf$/i, ''), margin, 56);
+
+    doc.setDrawColor(56, 189, 248);
+    doc.setLineWidth(1.2);
+    doc.line(margin, 66, pageWidth - margin, 66);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(10.5);
+    const lines = doc.splitTextToSize(bodyText.trim(), maxLineWidth);
+    let y = 88;
+    for (const line of lines) {
+      if (y > pageHeight - margin) {
+        doc.addPage();
+        y = margin;
+      }
+      doc.text(line, margin, y);
+      y += 15;
+    }
+    return doc.output('blob');
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function processAgentArtifacts(rawText) {
+    const artifacts = [];
+    let cleanedText = rawText;
+
+    // 1. Parse [[PDF: filename.pdf]] ... [[/PDF]]
+    const pdfRegex = /\[\[PDF:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/PDF\]\]/gi;
+    for (const match of rawText.matchAll(pdfRegex)) {
+      const rawName = match[1].trim();
+      const filename = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
+      const content = match[2].trim();
+      try {
+        const blob = buildPdfBlob(filename, content);
+        const savedInSandbox = await writeToSandbox(filename, blob).catch(() => false);
+        triggerBlobDownload(blob, filename);
+        artifacts.push({
+          name: filename,
+          type: 'PDF',
+          savedInSandbox,
+          blob
+        });
+      } catch (err) {
+        artifacts.push({ name: filename, type: 'ERROR', error: err.message });
+      }
+      cleanedText = cleanedText.replace(match[0], `\n📄 [Generated PDF: ${filename}]\n`);
+    }
+
+    // 2. Parse [[ZIP: project.zip]] === path/file.ext === ... [[/ZIP]]
+    const zipRegex = /\[\[ZIP:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/ZIP\]\]/gi;
+    for (const match of rawText.matchAll(zipRegex)) {
+      const rawName = match[1].trim();
+      const zipName = rawName.toLowerCase().endsWith('.zip') ? rawName : `${rawName}.zip`;
+      const bundleBody = match[2];
+      try {
+        if (!window.JSZip) throw new Error('JSZip library not loaded.');
+        const zip = new window.JSZip();
+        const fileSections = bundleBody.split(/^===\s*(.+?)\s*===$/gm);
+        let fileCount = 0;
+
+        for (let i = 1; i < fileSections.length; i += 2) {
+          const relPath = fileSections[i].trim();
+          const fileContent = (fileSections[i + 1] || '').replace(/^\r?\n/, '');
+          const cleanRel = sanitizeSandboxParts(relPath).join('/');
+          if (cleanRel) {
+            zip.file(cleanRel, fileContent);
+            fileCount++;
+            if (state.sandboxHandle) {
+              await writeToSandbox(cleanRel, fileContent).catch(() => {});
+            }
+          }
+        }
+
+        if (fileCount === 0) {
+          zip.file('README.md', bundleBody.trim());
+          fileCount = 1;
+        }
+
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const savedInSandbox = await writeToSandbox(zipName, blob).catch(() => false);
+        triggerBlobDownload(blob, zipName);
+        artifacts.push({
+          name: `${zipName} (${fileCount} files)`,
+          downloadName: zipName,
+          type: 'ZIP',
+          savedInSandbox,
+          blob
+        });
+      } catch (err) {
+        artifacts.push({ name: zipName, type: 'ERROR', error: err.message });
+      }
+      cleanedText = cleanedText.replace(match[0], `\n📦 [Built System Archive: ${zipName}]\n`);
+    }
+
+    // 3. Parse [[FILE: path/to/filename.ext]] ... [[/FILE]]
+    const fileRegex = /\[\[FILE:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/FILE\]\]/gi;
+    for (const match of rawText.matchAll(fileRegex)) {
+      const relPath = match[1].trim();
+      const baseName = sanitizeSandboxParts(relPath).pop() || 'artifact.txt';
+      const content = match[2].replace(/^\r?\n/, '');
+      try {
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const savedInSandbox = await writeToSandbox(relPath, content).catch(() => false);
+        if (!savedInSandbox) {
+          triggerBlobDownload(blob, baseName);
+        }
+        artifacts.push({
+          name: relPath,
+          downloadName: baseName,
+          type: 'FILE',
+          savedInSandbox,
+          blob
+        });
+      } catch (err) {
+        artifacts.push({ name: relPath, type: 'ERROR', error: err.message });
+      }
+      cleanedText = cleanedText.replace(match[0], `\n💾 [Created File: ${relPath}]\n`);
+    }
+
+    return {
+      cleanedText: cleanedText.trim(),
+      artifacts
+    };
+  }
+
+  // ==========================================
+  // 3. WEB SPEECH API TTS + MOUTH/CORE SYNC
   // ==========================================
   let availableVoices = [];
   function loadVoices() {
@@ -717,7 +998,8 @@
 
   function cleanTextForSpeech(raw) {
     return raw
-      .replace(/\[\[(DELEGATE|SPAWN):[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE):[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(FILE|PDF|ZIP):[\s\S]*?\[\[\/\1\]\]/gi, ' File artifact generated. ')
       .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/[*#_~>\[\]]/g, '')
@@ -803,7 +1085,7 @@
   document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
 
   // ==========================================
-  // 3. DYNAMIC GEMINI MODEL DISCOVERY & API
+  // 4. DYNAMIC GEMINI MODEL DISCOVERY & API
   // ==========================================
   async function fetchAvailableModels() {
     syncApiKey();
@@ -869,7 +1151,7 @@
         primaryColor: pal.p,
         secondaryColor: pal.s,
         symbolCount: 4,
-        systemPrompt: `You are an expert ${rolePrompt}. Provide direct, accurate, token-efficient responses.`
+        systemPrompt: `You are an expert ${rolePrompt}. Build real files, ZIP systems, and PDFs when requested.`
       };
     }
 
@@ -882,7 +1164,7 @@ Return ONLY valid JSON with keys:
 - "primaryColor": sleek ceramic/metallic armor hex color (e.g., "#56b4f9", "#cbd5e1", "#34d399", "#a78bfa")
 - "secondaryColor": luminous eye & circuit glow hex color (e.g., "#38f2ff", "#fbbf24", "#6ee7b7")
 - "symbolCount": integer 4 to 6
-- "systemPrompt": concise 2-sentence system instruction enforcing brevity and domain expertise.`;
+- "systemPrompt": concise 2-sentence system instruction enforcing domain expertise and actionable file/system generation.`;
 
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
       method: 'POST',
@@ -892,7 +1174,7 @@ Return ONLY valid JSON with keys:
         generationConfig: {
           responseMimeType: 'application/json',
           temperature: 0.4,
-          maxOutputTokens: 220
+          maxOutputTokens: 250
         }
       })
     });
@@ -917,7 +1199,7 @@ Return ONLY valid JSON with keys:
 
   async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true } = {}) {
     const bp = await generateAgentBlueprint(roleText);
-    const greeting = `${bp.name} online and linked to the agent mesh. Ready for ${bp.role} tasks.`;
+    const greeting = `${bp.name} online and linked to the sandboxed agent mesh. Ready for ${bp.role} tasks and file builds.`;
     const newAgent = {
       id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
       name: bp.name || 'Specialist',
@@ -948,28 +1230,56 @@ Return ONLY valid JSON with keys:
 
   function buildRosterSystemInstruction(agent) {
     const peers = state.agents.filter(a => a.id !== agent.id);
-    let meshInstructions = '';
+    const sandboxStatus = state.sandboxHandle
+      ? `MOUNTED ("${state.sandboxHandle.name}" — all created files are written directly inside this sandbox folder)`
+      : `BROWSER DOWNLOAD MODE (no local folder mounted yet — all created files, PDFs, and ZIPs are automatically packaged and downloaded to the user's device)`;
+
+    let meshInstructions = `
+
+[SANDBOXED FILE, PDF & SYSTEM EXECUTION CAPABILITIES]
+Sandbox Status: ${sandboxStatus}
+You are NOT restricted to plain text. Whenever the user asks you to create a file, build a multi-file system/app, or generate a PDF report, emit these exact action blocks (the runtime executes them automatically):
+
+1. Single file (.html, .js, .py, .css, .sql, .json, .csv, .md):
+[[FILE: path/to/filename.ext]]
+...complete file contents...
+[[/FILE]]
+
+2. Formatted PDF document:
+[[PDF: report_name.pdf]]
+...clean structured report text...
+[[/PDF]]
+
+3. Multi-file system / full codebase packaged as a ZIP (and unpacked into the mounted sandbox if mounted):
+[[ZIP: project_name.zip]]
+=== index.html ===
+...contents...
+=== app.js ===
+...contents...
+[[/ZIP]]
+
+4. Read an existing file from the mounted sandbox folder:
+[[READ_FILE: path/to/filename.ext]]`;
+
     if (state.agentMeshEnabled) {
       const peerList = peers.length > 0
         ? peers.map(p => `- "${p.name}" (${p.role}: ${p.specialty})`).join('\n')
         : '(None yet — you can dynamically spawn new agents!)';
 
-      meshInstructions = `
+      meshInstructions += `
 
 [AUTONOMOUS AGENT MESH & DYNAMIC SPAWNING]
-You are part of a live multi-agent 3D workspace. You can collaborate with existing agents OR dynamically spawn new specialist agents on the fly.
 Existing peer agents:
 ${peerList}
 
-1. To ask an existing peer agent for input or review, output this exact tag on its own line:
+- Ask an existing peer for input/review:
 [[DELEGATE: ExactPeerName | concise task or question]]
 
-2. If the user asks to create/raise a new specialist OR a task requires a specialized role not listed above, output this exact tag on its own line to dynamically spawn that agent and assign them the sub-task:
-[[SPAWN: New Role Title | concise task or question]]
-
-When you emit DELEGATE or SPAWN, the system executes it automatically and feeds the result back to you so you can present a unified final response.`;
+- Dynamically spawn a new specialist agent and assign them a sub-task:
+[[SPAWN: New Role Title | concise task or question]]`;
     }
-    return `${agent.systemPrompt} Be direct, structured, and concise to minimize token usage.${meshInstructions}`;
+
+    return `${agent.systemPrompt} Be direct, structured, and produce complete working artifacts when requested.${meshInstructions}`;
   }
 
   async function streamAgentReply(agent, onChunk) {
@@ -991,8 +1301,8 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       },
       contents: trimmedHistory,
       generationConfig: {
-        temperature: 0.55,
-        maxOutputTokens: 1024
+        temperature: 0.5,
+        maxOutputTokens: 8192
       }
     };
 
@@ -1052,7 +1362,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   }
 
   // ==========================================
-  // 4. CYBERNETIC HUMANOID BUST + CIRCUIT SHADER + FLOATING ROLE CARDS
+  // 5. CYBERNETIC HUMANOID BUST + CIRCUIT SHADER + FLOATING ROLE CARDS
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
@@ -1073,7 +1383,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   controls.maxDistance = 11;
   controls.target.set(0, 0.05, 0);
 
-  // Studio Three-Point + Volumetric Rim Lighting
   scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
   keyLight.position.set(3.5, 6, 5);
@@ -1087,14 +1396,12 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   rimLight.position.set(0, 2.2, -2.5);
   scene.add(rimLight);
 
-  // Perspective Luminous Circuit Floor
   const floorGroup = new THREE.Group();
   floorGroup.position.y = -1.65;
   const grid = new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528);
   floorGroup.add(grid);
   scene.add(floorGroup);
 
-  // Inter-agent Energy Link Beam
   const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
   const linkMat = new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.0 });
   const linkLine = new THREE.Line(linkGeo, linkMat);
@@ -1114,7 +1421,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     };
   }
 
-  // Procedural Canvas Texture: Glowing PCB Circuit Traces & Chest Core Matrix
   function createCircuitOverlayTexture(glowHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
@@ -1127,7 +1433,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     ctx.shadowColor = glowHex;
     ctx.shadowBlur = 10;
 
-    // Draw orthogonal & 45-degree circuit trace lines
     ctx.lineWidth = 2.2;
     for (let i = 0; i < 28; i++) {
       const startX = (i * 37) % 512;
@@ -1145,13 +1450,11 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       }
       ctx.stroke();
 
-      // Circuit node ring
       ctx.beginPath();
       ctx.arc(x, y, 4.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Concentric chest reactor ring in center
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(256, 280, 44, 0, Math.PI * 2);
@@ -1166,19 +1469,16 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     return tex;
   }
 
-  // Procedural Canvas Texture for Floating Luminous Role Icon Cards
   function createRoleSymbolCardTexture(archetype, symbolIndex, primaryHex, glowHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
 
-    // Translucent dark glass interior
     ctx.fillStyle = 'rgba(10, 18, 34, 0.78)';
     roundRect(ctx, 18, 18, 220, 220, 34);
     ctx.fill();
 
-    // Luminous golden-cyan double frame
     ctx.strokeStyle = '#fde68a';
     ctx.shadowColor = glowHex;
     ctx.shadowBlur = 18;
@@ -1191,7 +1491,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     roundRect(ctx, 28, 28, 200, 200, 26);
     ctx.stroke();
 
-    // Draw crisp role-specific icon inside the card
     ctx.save();
     ctx.translate(128, 128);
     ctx.strokeStyle = '#ffffff';
@@ -1205,19 +1504,16 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     const variant = symbolIndex % 4;
     if (archetype === 'coder') {
       if (variant === 0) {
-        // Code brackets < / >
         ctx.beginPath();
         ctx.moveTo(-26, -24); ctx.lineTo(-52, 0); ctx.lineTo(-26, 24);
         ctx.moveTo(26, -24); ctx.lineTo(52, 0); ctx.lineTo(26, 24);
         ctx.moveTo(10, -30); ctx.lineTo(-10, 30);
         ctx.stroke();
       } else if (variant === 1) {
-        // Terminal window
         roundRect(ctx, -48, -36, 96, 72, 10); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(-48, -14); ctx.lineTo(48, -14); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(-28, 4); ctx.lineTo(-14, 14); ctx.lineTo(-28, 24); ctx.stroke();
       } else if (variant === 2) {
-        // CPU microchip
         ctx.strokeRect(-30, -30, 60, 60);
         ctx.fillRect(-14, -14, 28, 28);
         for (let p = -18; p <= 18; p += 18) {
@@ -1229,7 +1525,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
           ctx.stroke();
         }
       } else {
-        // Git branch node
         ctx.beginPath(); ctx.arc(-22, -26, 10, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(-22, 26, 10, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(24, 0, 10, 0, Math.PI * 2); ctx.stroke();
@@ -1237,43 +1532,35 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       }
     } else if (archetype === 'analyst') {
       if (variant === 0) {
-        // Orbital atom / data core
         ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, -Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
       } else if (variant === 1) {
-        // Bar analytics chart
         ctx.fillRect(-40, 6, 18, 34);
         ctx.fillRect(-9, -18, 18, 58);
         ctx.fillRect(22, -38, 18, 78);
       } else if (variant === 2) {
-        // Neural radar target
         ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Waveform pulse
         ctx.beginPath();
         ctx.moveTo(-50, 0); ctx.lineTo(-24, 0); ctx.lineTo(-10, -34); ctx.lineTo(10, 34); ctx.lineTo(24, 0); ctx.lineTo(50, 0);
         ctx.stroke();
       }
     } else if (archetype === 'guardian') {
       if (variant === 0) {
-        // Security shield
         ctx.beginPath();
         ctx.moveTo(0, -46); ctx.lineTo(40, -28); ctx.lineTo(34, 14); ctx.quadraticCurveTo(0, 46, 0, 48);
         ctx.quadraticCurveTo(0, 46, -34, 14); ctx.lineTo(-40, -28); ctx.closePath();
         ctx.stroke();
       } else if (variant === 1) {
-        // Padlock
         roundRect(ctx, -32, -6, 64, 48, 8); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, -6, 20, Math.PI, 0); ctx.stroke();
       } else if (variant === 2) {
-        // Scan eye
         ctx.beginPath(); ctx.moveTo(-48, 0); ctx.quadraticCurveTo(0, -36, 48, 0); ctx.quadraticCurveTo(0, 36, -48, 0); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Hexagon core
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
           const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
@@ -1284,44 +1571,35 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       }
     } else if (archetype === 'creative') {
       if (variant === 0) {
-        // Sparkle star
         ctx.beginPath();
         ctx.moveTo(0, -48); ctx.quadraticCurveTo(0, 0, 48, 0);
         ctx.quadraticCurveTo(0, 0, 0, 48); ctx.quadraticCurveTo(0, 0, -48, 0);
         ctx.quadraticCurveTo(0, 0, 0, -48); ctx.fill();
       } else if (variant === 1) {
-        // Golden spiral rings
         ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 1.5); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 22, Math.PI * 0.5, Math.PI * 2); ctx.stroke();
       } else if (variant === 2) {
-        // Bezier pen nib
         ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(28, 12); ctx.lineTo(0, 42); ctx.lineTo(-28, 12); ctx.closePath(); ctx.stroke();
       } else {
-        // Layered diamond
         ctx.strokeRect(-28, -28, 56, 56);
         ctx.rotate(Math.PI / 4);
         ctx.strokeRect(-28, -28, 56, 56);
       }
     } else {
-      // Architect / Default
       if (variant === 0) {
-        // Humanoid silhouette node
         ctx.beginPath(); ctx.arc(0, -32, 13, 0, Math.PI * 2); ctx.fill();
         roundRect(ctx, -22, -12, 44, 52, 12); ctx.fill();
       } else if (variant === 1) {
-        // Isometric blueprint cube
         ctx.beginPath();
         ctx.moveTo(0, -44); ctx.lineTo(38, -22); ctx.lineTo(38, 22); ctx.lineTo(0, 44); ctx.lineTo(-38, 22); ctx.lineTo(-38, -22); ctx.closePath();
         ctx.moveTo(0, -44); ctx.lineTo(0, 0); ctx.lineTo(38, -22);
         ctx.moveTo(0, 0); ctx.lineTo(-38, -22);
         ctx.stroke();
       } else if (variant === 2) {
-        // Concentric arc relay
         ctx.beginPath(); ctx.arc(0, 0, 42, -Math.PI * 0.7, Math.PI * 0.7); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI * 0.3, Math.PI * 1.7); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
       } else {
-        // Agent portrait badge
         ctx.beginPath(); ctx.arc(0, -16, 18, 0, Math.PI * 2); ctx.stroke();
         ctx.beginPath(); ctx.arc(0, 32, 32, Math.PI, 0); ctx.stroke();
       }
@@ -1343,7 +1621,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     ctx.closePath();
   }
 
-  // Sculpted Humanoid Head & Torso Geometry Builder
   function buildSculptedHeadGeometry() {
     const geo = new THREE.SphereGeometry(0.42, 48, 48);
     const pos = geo.attributes.position;
@@ -1435,7 +1712,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
     const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
 
-    // Glossy Ceramic / Metallic Armor Material
     const armorMat = new THREE.MeshPhysicalMaterial({
       color: pColor,
       metalness: 0.22,
@@ -1445,14 +1721,12 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       reflectivity: 0.9
     });
 
-    // Dark Carbon-Titanium Mechanical Under-Frame
     const darkFrameMat = new THREE.MeshStandardMaterial({
       color: 0x111827,
       metalness: 0.78,
       roughness: 0.32
     });
 
-    // Glowing Circuit Trace Overlay Material
     const circuitMat = new THREE.MeshBasicMaterial({
       map: circuitTex,
       transparent: true,
@@ -1461,12 +1735,11 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       depthWrite: false
     });
 
-    // Luminous Eye & Core Energy Material
     const eyeGlowMat = new THREE.MeshBasicMaterial({
       color: sColor
     });
 
-    // 1. HUMANOID HEAD + EAR AUDIO PODS + GLOWING EYES + VOICE MOUTH
+    // 1. HUMANOID HEAD
     const headPivot = new THREE.Group();
     headPivot.position.set(0, 0.78, 0.04);
     headPivot.userData = { agentId: agent.id };
@@ -1479,7 +1752,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     headCircuit.scale.setScalar(1.006);
     headPivot.add(headCircuit);
 
-    // Side Ear Audio Pods
     const earGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.07, 24);
     earGeo.rotateZ(Math.PI / 2);
     const leftEar = new THREE.Mesh(earGeo, darkFrameMat);
@@ -1495,7 +1767,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     rightEarRing.position.set(0.396, 0.02, -0.02);
     headPivot.add(leftEar, rightEar, leftEarRing, rightEarRing);
 
-    // Luminous Almond Eyes (Fixed: BufferGeometry.scale(x, y, z))
     const eyeGeo = new THREE.SphereGeometry(0.046, 16, 16);
     eyeGeo.scale(1.45, 0.55, 0.65);
     const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
@@ -1506,7 +1777,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     rightEye.rotation.y = 0.18;
     headPivot.add(leftEye, rightEye);
 
-    // Voice-Synced Luminous Mouth Aperture
     const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 12);
     mouthGeo.rotateZ(Math.PI / 2);
     const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
@@ -1515,7 +1785,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     group.add(headPivot);
 
-    // 2. ARTICULATED MECHANICAL NECK COLUMN & CONDUIT CABLES
+    // 2. MECHANICAL NECK
     const neckGroup = new THREE.Group();
     neckGroup.position.set(0, 0.18, -0.02);
     const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 20), darkFrameMat);
@@ -1536,7 +1806,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     }
     group.add(neckGroup);
 
-    // 3. SCULPTED CHEST ARMOR + HOLOGRAPHIC CHEST REACTOR CORE
+    // 3. SCULPTED CHEST ARMOR & REACTOR CORE
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, -0.45, 0);
     torsoGroup.userData = { agentId: agent.id };
@@ -1561,7 +1831,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     waistMesh.position.set(0, -0.58, -0.02);
     torsoGroup.add(waistMesh);
 
-    // 4. SHOULDER PAULDRONS & MECHANICAL UPPER ARMS
+    // 4. SHOULDER PAULDRONS & ARMS
     for (const side of [-1, 1]) {
       const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), darkFrameMat);
       shoulderJoint.position.set(side * 0.68, 0.26, -0.02);
@@ -1584,7 +1854,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
 
     group.add(torsoGroup);
 
-    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS + CIRCUIT TRACES
+    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS
     const cards = [];
     const cardSlots = [
       { x: -1.18, y: 0.72, z: 0.12 },
@@ -1719,7 +1989,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     });
   }
 
-  // Raycasting: Click any 3D android or its floating role cards on stage
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
@@ -1751,7 +2020,6 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     }
   });
 
-  // Render & Animation Loop
   const clock = new THREE.Clock();
   const dimSleepColor = new THREE.Color('#334155');
   const whiteFlash = new THREE.Color('#ffffff');
@@ -1857,15 +2125,19 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   }
   animate();
 
-  window.addEventListener('resize', () => {
+  function handleResize() {
     if (!container.clientWidth || !container.clientHeight) return;
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
-  });
+  }
+  window.addEventListener('resize', handleResize);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', handleResize);
+  }
 
   // ==========================================
-  // 5. LIFECYCLE, AUTONOMOUS AGENT MESH & UI
+  // 6. LIFECYCLE, AUTONOMOUS AGENT MESH & UI
   // ==========================================
   const tabsBar = document.getElementById('tabsBar');
   const rosterStrip = document.getElementById('rosterStrip');
@@ -1879,6 +2151,9 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   const sleepToggleBtn = document.getElementById('sleepToggleBtn');
   const quickSpawnDrawer = document.getElementById('quickSpawnForm');
   const quickRoleInput = document.getElementById('quickRoleInput');
+
+  // Keep transient Blobs in memory for replay download buttons during session
+  const sessionArtifactBlobs = new Map();
 
   function getActiveAgent() {
     return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
@@ -1936,7 +2211,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
             <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
             <span>${agent.name}</span>
           </div>
-          <span style="font-size:0.65rem; color:${agent.sleeping ? '#94a3b8' : agent.status === 'THINKING' ? '#f59e0b' : '#10b981'};">
+          <span style="font-size:0.63rem; color:${agent.sleeping ? '#94a3b8' : agent.status === 'THINKING' ? '#f59e0b' : '#10b981'};">
             ${agent.sleeping ? 'SLEEP' : agent.status}
           </span>
         </div>
@@ -2014,6 +2289,35 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
       textSpan.textContent = m.text;
       div.appendChild(textSpan);
 
+      // Render downloadable artifact chips if attached
+      if (Array.isArray(m.artifacts) && m.artifacts.length > 0) {
+        const artBar = document.createElement('div');
+        artBar.className = 'artifact-bar';
+        m.artifacts.forEach(art => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'artifact-btn';
+          if (art.type === 'ERROR') {
+            btn.style.borderColor = '#ef4444';
+            btn.style.color = '#fca5a5';
+            btn.textContent = `⚠️ ${art.name}: ${art.error}`;
+          } else {
+            const locLabel = art.savedInSandbox ? 'Saved to Sandbox ✓' : 'Download';
+            btn.textContent = `⬇ ${art.name} (${locLabel})`;
+            btn.addEventListener('click', () => {
+              const blob = sessionArtifactBlobs.get(art.blobKey);
+              if (blob) {
+                triggerBlobDownload(blob, art.downloadName || art.name);
+              } else {
+                alert('File already saved to your sandbox or downloaded when generated.');
+              }
+            });
+          }
+          artBar.appendChild(btn);
+        });
+        div.appendChild(artBar);
+      }
+
       if (m.role === 'model' && m.text) {
         const replayBtn = document.createElement('button');
         replayBtn.type = 'button';
@@ -2042,7 +2346,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   function updateTelemetry() {
     const agent = getActiveAgent();
     const activeTurns = Math.min(agent.history.filter(m => m.role === 'user' || m.role === 'model').length, MAX_HISTORY_TURNS);
-    ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS} msgs`;
+    ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS}`;
     tokenCounter.textContent = state.totalTokens.toLocaleString();
   }
 
@@ -2133,7 +2437,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
     }
   });
 
-  // Autonomous Inter-Agent Execution Engine
+  // Autonomous Inter-Agent & Artifact Execution Engine
   async function runAgentTurn(agent, hopCount = 0) {
     if (agent.sleeping) wakeAgent(agent);
 
@@ -2160,6 +2464,33 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         }
       });
 
+      // Handle [[READ_FILE: path]] from mounted sandbox
+      const readRegex = /\[\[READ_FILE:\s*([^\]]+?)\s*\]\]/i;
+      const readMatch = fullResponse.match(readRegex);
+      if (readMatch && hopCount < MAX_DELEGATION_HOPS) {
+        const targetPath = readMatch[1].trim();
+        replyObj.text = fullResponse.replace(readRegex, '').trim() || `Reading "${targetPath}" from sandbox...`;
+        try {
+          const fileContent = await readFromSandbox(targetPath);
+          agent.history.push({
+            role: 'relay',
+            text: `📂 Read "${targetPath}" from sandbox (${fileContent.length} chars)`
+          });
+          agent.history.push({
+            role: 'user',
+            text: `[Sandbox file "${targetPath}" contents]:\n${fileContent.slice(0, 12000)}\n\nContinue fulfilling the user's request.`
+          });
+        } catch (readErr) {
+          agent.history.push({
+            role: 'user',
+            text: `[Sandbox read error for "${targetPath}"]: ${readErr.message}`
+          });
+        }
+        if (agent.id === state.activeAgentId) renderMessages();
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
+      // Handle [[SPAWN: Role | task]]
       const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const spawnMatch = fullResponse.match(spawnRegex);
 
@@ -2212,6 +2543,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
         return await runAgentTurn(agent, hopCount + 1);
       }
 
+      // Handle [[DELEGATE: PeerName | task]]
       const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const match = fullResponse.match(delegateRegex);
 
@@ -2257,6 +2589,24 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
           if (agent.id === state.activeAgentId) renderMessages();
           return await runAgentTurn(agent, hopCount + 1);
         }
+      }
+
+      // Execute any [[FILE:...]], [[PDF:...]], or [[ZIP:...]] artifacts
+      const { cleanedText, artifacts } = await processAgentArtifacts(replyObj.text);
+      replyObj.text = cleanedText;
+      if (artifacts.length > 0) {
+        replyObj.artifacts = artifacts.map((art, i) => {
+          const blobKey = `${Date.now()}-${i}-${art.name}`;
+          if (art.blob) sessionArtifactBlobs.set(blobKey, art.blob);
+          return {
+            name: art.name,
+            downloadName: art.downloadName || art.name,
+            type: art.type,
+            savedInSandbox: art.savedInSandbox,
+            error: art.error,
+            blobKey
+          };
+        });
       }
 
       setAgentStatus(agent, 'IDLE');
@@ -2396,12 +2746,7 @@ When you emit DELEGATE or SPAWN, the system executes it automatically and feeds 
   // Export & Import JSON Backup
   document.getElementById('exportBtn').addEventListener('click', () => {
     const blob = new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `agent_foundry_roster_${new Date().toISOString().slice(0,10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    triggerBlobDownload(blob, `agent_foundry_roster_${new Date().toISOString().slice(0,10)}.json`);
   });
 
   const importBtn = document.getElementById('importBtn');
