@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Perplexity Sonar Model Checker &amp; Chat</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #20b8cd;
+      --accent-hover: #189eb1;
+      --ok: #22c55e;
+      --err: #ef4444;
+      --skip: #64748b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 24px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      display: grid;
+      gap: 18px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 18px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 1.3rem;
+    }
+    p.sub {
+      margin: 0 0 14px;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .storage-options {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      color: var(--muted);
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .storage-options label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+    }
+    input[type="password"], textarea, select {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 10px 12px;
+      font-size: 0.95rem;
+      font-family: inherit;
+    }
+    input[type="password"] { flex: 1; min-width: 240px; }
+    textarea { width: 100%; min-height: 80px; resize: vertical; }
+    select { min-width: 260px; }
+    button {
+      background: var(--accent);
+      color: #062026;
+      border: none;
+      border-radius: 6px;
+      padding: 10px 16px;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 0.92rem;
+    }
+    button:hover:not(:disabled) { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.secondary {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-weight: 600;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      margin-left: 8px;
+    }
+    .badge.ok { background: rgba(34, 197, 94, 0.18); color: var(--ok); }
+    .badge.err { background: rgba(239, 68, 68, 0.18); color: var(--err); }
+    .badge.skip { background: rgba(100, 116, 139, 0.2); color: var(--skip); }
+    ul.model-list {
+      list-style: none;
+      padding: 0;
+      margin: 12px 0 0;
+      border-top: 1px solid var(--border);
+    }
+    ul.model-list li {
+      padding: 7px 4px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.84rem;
+    }
+    pre#responseBox {
+      margin: 12px 0 0;
+      padding: 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 0.92rem;
+      min-height: 90px;
+    }
+    .meta {
+      margin-top: 8px;
+      font-size: 0.82rem;
+      color: var(--ok);
+      font-family: ui-monospace, monospace;
+    }
+    .citations {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+    .citations a { color: var(--accent); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Step 1: Perplexity API Key, Storage Choice & Model Probe -->
+    <div class="card">
+      <h1>Perplexity Sonar Model Checker</h1>
+      <p class="sub">Probes Perplexity's Sonar models against your API key (<code>https://api.perplexity.ai/chat/completions</code>) and selects the first working model.</p>
+
+      <div class="row">
+        <input type="password" id="apiKeyInput" placeholder="Paste PERPLEXITY_API_KEY (pplx-...)" />
+        <button id="checkBtn">Check Models</button>
+        <button id="clearKeyBtn" class="secondary" title="Clear key from both storages">Clear</button>
+      </div>
+
+      <!-- User Storage Choice -->
+      <div class="storage-options">
+        <span>Save API key in:</span>
+        <label>
+          <input type="radio" name="storageMode" value="session" checked />
+          Session Storage (until tab closes)
+        </label>
+        <label>
+          <input type="radio" name="storageMode" value="local" />
+          Local Storage (persist across restarts)
+        </label>
+        <label>
+          <input type="radio" name="storageMode" value="none" />
+          Do not save
+        </label>
+      </div>
+
+      <div id="statusText" class="meta"></div>
+      <ul id="modelList" class="model-list"></ul>
+    </div>
+
+    <!-- Step 2: Run Prompt on Confirmed Working Model -->
+    <div class="card">
+      <div class="row" style="margin-bottom: 10px;">
+        <label for="workingSelect" style="font-weight: 600;">Active Working Model:</label>
+        <select id="workingSelect" disabled>
+          <option value="">Run "Check Models" first...</option>
+        </select>
+      </div>
+      <textarea id="promptInput" placeholder="Enter your prompt...">What are the latest updates on the Vera C. Rubin Observatory?</textarea>
+      <div class="row" style="margin-top: 10px;">
+        <button id="sendBtn" disabled>Send Prompt</button>
+      </div>
+      <div id="confirmedModelMeta" class="meta"></div>
+      <pre id="responseBox">Waiting for model check...</pre>
+      <div id="citationsBox" class="citations"></div>
+    </div>
+  </div>
+
+  <script>
+    const PPLX_ENDPOINT = "https://api.perplexity.ai/chat/completions";
+    const STORAGE_KEY = "perplexity_api_key";
+
+    // Perplexity does not provide a GET /models endpoint, so we probe their active Sonar catalog
+    const PERPLEXITY_MODELS = [
+      { id: "sonar", desc: "Lightweight search model" },
+      { id: "sonar-pro", desc: "Advanced multi-step search" },
+      { id: "sonar-reasoning-pro", desc: "Chain-of-thought reasoning + search" },
+      { id: "sonar-deep-research", desc: "Exhaustive multi-query research" }
+    ];
+
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const checkBtn = document.getElementById("checkBtn");
+    const clearKeyBtn = document.getElementById("clearKeyBtn");
+    const statusText = document.getElementById("statusText");
+    const modelList = document.getElementById("modelList");
+    const workingSelect = document.getElementById("workingSelect");
+    const promptInput = document.getElementById("promptInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const confirmedModelMeta = document.getElementById("confirmedModelMeta");
+    const responseBox = document.getElementById("responseBox");
+    const citationsBox = document.getElementById("citationsBox");
+    const storageRadios = document.querySelectorAll('input[name="storageMode"]');
+
+    function getSelectedStorageMode() {
+      return document.querySelector('input[name="storageMode"]:checked').value;
+    }
+
+    function persistApiKey(key) {
+      const mode = getSelectedStorageMode();
+      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+
+      if (!key || mode === "none") return;
+      if (mode === "session") sessionStorage.setItem(STORAGE_KEY, key);
+      if (mode === "local") localStorage.setItem(STORAGE_KEY, key);
+    }
+
+    (function restoreSavedKey() {
+      const localKey = localStorage.getItem(STORAGE_KEY);
+      const sessionKey = sessionStorage.getItem(STORAGE_KEY);
+      if (localKey) {
+        apiKeyInput.value = localKey;
+        document.querySelector('input[name="storageMode"][value="local"]').checked = true;
+      } else if (sessionKey) {
+        apiKeyInput.value = sessionKey;
+        document.querySelector('input[name="storageMode"][value="session"]').checked = true;
+      }
+    })();
+
+    storageRadios.forEach(radio => {
+      radio.addEventListener("change", () => {
+        persistApiKey(apiKeyInput.value.trim());
+      });
+    });
+
+    clearKeyBtn.addEventListener("click", () => {
+      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+      apiKeyInput.value = "";
+      modelList.innerHTML = "";
+      workingSelect.innerHTML = '<option value="">Run "Check Models" first...</option>';
+      workingSelect.disabled = true;
+      sendBtn.disabled = true;
+      statusText.textContent = "API key cleared from both Session and Local Storage.";
+      confirmedModelMeta.textContent = "";
+      citationsBox.innerHTML = "";
+    });
+
+    function addModelRow(id, desc, status, badgeClass) {
+      const li = document.createElement("li");
+      li.innerHTML = `<span>${id} <small style="color:#94a3b8">(${desc})</small></span><span class="badge ${badgeClass}">${status}</span>`;
+      modelList.appendChild(li);
+      return li.querySelector(".badge");
+    }
+
+    checkBtn.addEventListener("click", async () => {
+      const apiKey = apiKeyInput.value.trim();
+      if (!apiKey) {
+        statusText.textContent = "Please enter your Perplexity API key (pplx-...).";
+        return;
+      }
+
+      persistApiKey(apiKey);
+      checkBtn.disabled = true;
+      sendBtn.disabled = true;
+      workingSelect.disabled = true;
+      workingSelect.innerHTML = "";
+      modelList.innerHTML = "";
+      confirmedModelMeta.textContent = "";
+      citationsBox.innerHTML = "";
+      statusText.textContent = "Probing Perplexity Sonar models...";
+
+      const headers = {
+        "Authorization": `Bearer ${apiKey}`,
+        "Content-Type": "application/json"
+      };
+
+      const workingModels = [];
+
+      for (const m of PERPLEXITY_MODELS) {
+        const badge = addModelRow(m.id, m.desc, "Testing...", "skip");
+
+        try {
+          const probe = await fetch(PPLX_ENDPOINT, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              model: m.id,
+              messages: [{ role: "user", content: "hi" }],
+              max_tokens: 1
+            })
+          });
+
+          if (probe.ok) {
+            badge.textContent = "Working";
+            badge.className = "badge ok";
+            workingModels.push(m.id);
+
+            const opt = document.createElement("option");
+            opt.value = m.id;
+            opt.textContent = m.id;
+            workingSelect.appendChild(opt);
+          } else {
+            const errBody = await probe.json().catch(() => ({}));
+            badge.textContent = `Unavailable (${probe.status})`;
+            badge.className = "badge err";
+            badge.title = errBody.error?.message || "";
+          }
+        } catch (e) {
+          badge.textContent = "Network / CORS Error";
+          badge.className = "badge err";
+        }
+      }
+
+      if (workingModels.length > 0) {
+        workingSelect.disabled = false;
+        sendBtn.disabled = false;
+        statusText.textContent = `Done: ${workingModels.length} working model(s) ready. Auto-selected: ${workingModels[0]}`;
+        responseBox.textContent = `Ready. Click "Send Prompt" to run on ${workingModels[0]}.`;
+      } else {
+        workingSelect.innerHTML = '<option value="">No working models found</option>';
+        statusText.textContent = "No working models found (verify your API key and credit balance).";
+      }
+
+      checkBtn.disabled = false;
+    });
+
+    sendBtn.addEventListener("click", async () => {
+      const apiKey = apiKeyInput.value.trim();
+      const selectedModel = workingSelect.value;
+      const prompt = promptInput.value.trim();
+
+      if (!apiKey || !selectedModel || !prompt) return;
+
+      sendBtn.disabled = true;
+      confirmedModelMeta.textContent = `Sending request to ${selectedModel}...`;
+      responseBox.textContent = "Searching & generating...";
+      citationsBox.innerHTML = "";
+
+      try {
+        const chatRes = await fetch(PPLX_ENDPOINT, {
+          method: "POST",
+          headers: {
+            "Authorization": `Bearer ${apiKey}`,
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            model: selectedModel,
+            messages: [{ role: "user", content: prompt }]
+          })
+        });
+
+        const chatData = await chatRes.json();
+        if (!chatRes.ok) {
+          throw new Error(chatData.error?.message || `HTTP ${chatRes.status}`);
+        }
+
+        const confirmedModel = chatData.model || selectedModel;
+        const reply = chatData.choices?.[0]?.message?.content || "(No content returned)";
+
+        confirmedModelMeta.textContent = `Confirmed API Response Model: ${confirmedModel}`;
+        responseBox.textContent = reply;
+
+        // Render live web citations returned by Perplexity Sonar
+        if (Array.isArray(chatData.citations) && chatData.citations.length > 0) {
+          const links = chatData.citations
+            .map((url, idx) => `[${idx + 1}] <a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`)
+            .join("<br>");
+          citationsBox.innerHTML = `<strong>Sources:</strong><br>${links}`;
+        }
+      } catch (err) {
+        confirmedModelMeta.textContent = "Request failed";
+        responseBox.textContent = `Error: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>
