@@ -266,7 +266,7 @@
     }
     .spawn-bar input { flex: 1; min-width: 0; }
 
-    /* Right Pane: Agent Tabs, Task Bar & Chat */
+    /* Right Pane: Agent Tabs, Voice Tuner, Task Bar & Chat */
     .chat-pane {
       display: flex;
       flex-direction: column;
@@ -348,9 +348,9 @@
     .quick-spawn-drawer.open { display: flex; }
     .quick-spawn-drawer input { flex: 1; min-width: 0; }
 
-    /* Telemetry & Quick Task Strip */
+    /* Telemetry Strip */
     .telemetry-bar {
-      padding: 5px 10px;
+      padding: 4px 10px;
       background: rgba(21, 31, 50, 0.75);
       border-bottom: 1px solid var(--border);
       font-size: 0.71rem;
@@ -363,6 +363,36 @@
       flex-shrink: 0;
     }
     .telemetry-bar span b { color: var(--text-main); }
+
+    /* Zero-Cost Browser Voice Picker & Prosody Bar */
+    .voice-bar {
+      padding: 4px 10px;
+      background: rgba(14, 21, 35, 0.9);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .voice-bar select {
+      max-width: 175px;
+      padding: 2px 6px;
+      font-size: 0.71rem;
+    }
+    .voice-slider-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .voice-slider-group input[type="range"] {
+      width: 56px;
+      padding: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
 
     .task-bar {
       padding: 6px 10px;
@@ -525,14 +555,14 @@
     @media (max-width: 900px) {
       main {
         grid-template-columns: 1fr;
-        grid-template-rows: 40% 60%;
+        grid-template-rows: 38% 62%;
       }
       .stage-pane {
         border-right: none;
         border-bottom: 1px solid var(--border);
       }
       #webgl-container {
-        min-height: 110px;
+        min-height: 105px;
       }
       .hud-badge {
         padding: 4px 8px;
@@ -542,6 +572,7 @@
       .roster-strip { padding: 4px 6px; }
       .agent-card { min-width: 140px; padding: 4px 7px; }
       .spawn-bar, .task-bar, .chat-input-area { padding: 5px 8px; }
+      .voice-bar select { max-width: 135px; }
     }
   </style>
 </head>
@@ -593,7 +624,7 @@
     </form>
   </section>
 
-  <!-- Right Half: Tabbed Conversations, Quick-Spawn Drawer & Task Dispatch -->
+  <!-- Right Half: Tabbed Conversations, Voice Tuner, Quick-Spawn Drawer & Task Dispatch -->
   <section class="chat-pane">
     <div class="tabs-bar" id="tabsBar"></div>
 
@@ -613,6 +644,23 @@
         <button type="button" id="stopSpeechBtn" style="padding: 2px 7px; font-size: 0.7rem;">Mute</button>
         <button type="button" id="clearChatBtn" style="padding: 2px 7px; font-size: 0.7rem;">Clear</button>
       </div>
+    </div>
+
+    <!-- Per-Agent Free Browser Voice Selector & Pitch/Speed Controls -->
+    <div class="voice-bar">
+      <label for="agentVoiceSelect">🎙️ Voice:</label>
+      <select id="agentVoiceSelect" title="Select any local/OS voice installed on your device (0 API tokens)">
+        <option value="">Auto (Archetype)</option>
+      </select>
+      <span class="voice-slider-group" title="Voice Pitch">
+        Pitch <input type="range" id="agentPitchSlider" min="0.6" max="1.4" step="0.05" value="0.95" />
+        <b id="agentPitchVal">0.95</b>
+      </span>
+      <span class="voice-slider-group" title="Speaking Speed">
+        Speed <input type="range" id="agentRateSlider" min="0.7" max="1.4" step="0.05" value="1.04" />
+        <b id="agentRateVal">1.04</b>
+      </span>
+      <button type="button" id="testVoiceBtn" style="padding: 2px 6px; font-size: 0.68rem;" title="Preview this agent's voice">▶ Test</button>
     </div>
 
     <!-- Direct Task Assignment Bar -->
@@ -671,6 +719,9 @@
       primaryColor: '#56b4f9',
       secondaryColor: '#38f2ff',
       symbolCount: 4,
+      voiceName: '',
+      voicePitch: 0.95,
+      voiceRate: 1.04,
       sleeping: false,
       status: 'IDLE',
       systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Build working code files, multi-file ZIP systems, and formatted PDF documents on request.',
@@ -688,6 +739,10 @@
         if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
           parsed.agents.forEach(a => {
             a.status = a.sleeping ? 'SLEEPING' : 'IDLE';
+            const def = ARCHETYPE_VOICE_PROFILES[a.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+            if (typeof a.voiceName !== 'string') a.voiceName = '';
+            if (typeof a.voicePitch !== 'number') a.voicePitch = def.pitch;
+            if (typeof a.voiceRate !== 'number') a.voiceRate = def.rate;
           });
           return {
             agents: parsed.agents,
@@ -983,18 +1038,76 @@
   }
 
   // ==========================================
-  // 3. WEB SPEECH API TTS + MOUTH/CORE SYNC
+  // 3. ZERO-COST WEB SPEECH API VOICE PICKER & LIP-SYNC
   // ==========================================
+  const agentVoiceSelect = document.getElementById('agentVoiceSelect');
+  const agentPitchSlider = document.getElementById('agentPitchSlider');
+  const agentPitchVal = document.getElementById('agentPitchVal');
+  const agentRateSlider = document.getElementById('agentRateSlider');
+  const agentRateVal = document.getElementById('agentRateVal');
+  const testVoiceBtn = document.getElementById('testVoiceBtn');
+
   let availableVoices = [];
   function loadVoices() {
-    if ('speechSynthesis' in window) {
-      availableVoices = window.speechSynthesis.getVoices();
-    }
+    if (!('speechSynthesis' in window)) return;
+    availableVoices = window.speechSynthesis.getVoices();
+    if (!agentVoiceSelect) return;
+
+    const currentAgent = state.agents.find(a => a.id === state.activeAgentId);
+    const savedChoice = currentAgent?.voiceName || '';
+
+    agentVoiceSelect.innerHTML = '<option value="">Auto (Archetype)</option>';
+    availableVoices.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.name;
+      opt.textContent = `${v.name} (${v.lang})`;
+      agentVoiceSelect.appendChild(opt);
+    });
+    agentVoiceSelect.value = savedChoice;
   }
+
   loadVoices();
   if ('speechSynthesis' in window) {
     window.speechSynthesis.onvoiceschanged = loadVoices;
   }
+
+  function syncVoiceControlsUI(agent) {
+    if (!agent) return;
+    const def = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+    agentVoiceSelect.value = agent.voiceName || '';
+    const pitch = typeof agent.voicePitch === 'number' ? agent.voicePitch : def.pitch;
+    const rate = typeof agent.voiceRate === 'number' ? agent.voiceRate : def.rate;
+    agentPitchSlider.value = pitch;
+    agentPitchVal.textContent = pitch.toFixed(2);
+    agentRateSlider.value = rate;
+    agentRateVal.textContent = rate.toFixed(2);
+  }
+
+  agentVoiceSelect.addEventListener('change', () => {
+    const agent = getActiveAgent();
+    agent.voiceName = agentVoiceSelect.value;
+    persistAgents();
+  });
+
+  agentPitchSlider.addEventListener('input', () => {
+    const agent = getActiveAgent();
+    agent.voicePitch = parseFloat(agentPitchSlider.value);
+    agentPitchVal.textContent = agent.voicePitch.toFixed(2);
+    persistAgents();
+  });
+
+  agentRateSlider.addEventListener('input', () => {
+    const agent = getActiveAgent();
+    agent.voiceRate = parseFloat(agentRateSlider.value);
+    agentRateVal.textContent = agent.voiceRate.toFixed(2);
+    persistAgents();
+  });
+
+  testVoiceBtn.addEventListener('click', () => {
+    const agent = getActiveAgent();
+    if (agent.sleeping) wakeAgent(agent);
+    speakText(`${agent.name} voice calibration active.`, agent, true);
+  });
 
   function cleanTextForSpeech(raw) {
     return raw
@@ -1018,8 +1131,8 @@
     }
   }
 
-  function speakText(text, agent) {
-    if (!state.voiceEnabled || !('speechSynthesis' in window) || agent.sleeping) {
+  function speakText(text, agent, forceSpeak = false) {
+    if ((!state.voiceEnabled && !forceSpeak) || !('speechSynthesis' in window) || agent.sleeping) {
       setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
       return;
     }
@@ -1031,17 +1144,26 @@
     }
 
     window.speechSynthesis.cancel();
+    if (availableVoices.length === 0) {
+      availableVoices = window.speechSynthesis.getVoices();
+    }
+
     const utterance = new SpeechSynthesisUtterance(spoken);
     const profile = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
 
-    const enVoices = availableVoices.filter(v => v.lang.startsWith('en'));
-    if (enVoices.length > 0) {
-      const idx = Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype);
-      utterance.voice = enVoices[Math.abs(idx) % enVoices.length];
+    if (agent.voiceName) {
+      const explicitVoice = availableVoices.find(v => v.name === agent.voiceName);
+      if (explicitVoice) utterance.voice = explicitVoice;
+    } else {
+      const enVoices = availableVoices.filter(v => v.lang.startsWith('en'));
+      if (enVoices.length > 0) {
+        const idx = Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype);
+        utterance.voice = enVoices[Math.abs(idx) % enVoices.length];
+      }
     }
 
-    utterance.pitch = profile.pitch;
-    utterance.rate = profile.rate;
+    utterance.pitch = typeof agent.voicePitch === 'number' ? agent.voicePitch : profile.pitch;
+    utterance.rate = typeof agent.voiceRate === 'number' ? agent.voiceRate : profile.rate;
 
     utterance.onstart = () => {
       setAgentStatus(agent, 'SPEAKING');
@@ -1199,16 +1321,21 @@ Return ONLY valid JSON with keys:
 
   async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true } = {}) {
     const bp = await generateAgentBlueprint(roleText);
+    const archetype = bp.archetype || 'architect';
+    const voiceDef = ARCHETYPE_VOICE_PROFILES[archetype] || ARCHETYPE_VOICE_PROFILES.architect;
     const greeting = `${bp.name} online and linked to the sandboxed agent mesh. Ready for ${bp.role} tasks and file builds.`;
     const newAgent = {
       id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
       name: bp.name || 'Specialist',
       role: bp.role || roleText,
       specialty: bp.specialty || roleText,
-      archetype: bp.archetype || 'architect',
+      archetype,
       primaryColor: bp.primaryColor || '#56b4f9',
       secondaryColor: bp.secondaryColor || '#38f2ff',
       symbolCount: bp.symbolCount || 4,
+      voiceName: '',
+      voicePitch: voiceDef.pitch,
+      voiceRate: voiceDef.rate,
       sleeping: false,
       status: 'IDLE',
       systemPrompt: bp.systemPrompt || `You are a ${roleText}.`,
@@ -2152,7 +2279,6 @@ ${peerList}
   const quickSpawnDrawer = document.getElementById('quickSpawnForm');
   const quickRoleInput = document.getElementById('quickRoleInput');
 
-  // Keep transient Blobs in memory for replay download buttons during session
   const sessionArtifactBlobs = new Map();
 
   function getActiveAgent() {
@@ -2289,7 +2415,6 @@ ${peerList}
       textSpan.textContent = m.text;
       div.appendChild(textSpan);
 
-      // Render downloadable artifact chips if attached
       if (Array.isArray(m.artifacts) && m.artifacts.length > 0) {
         const artBar = document.createElement('div');
         artBar.className = 'artifact-bar';
@@ -2325,7 +2450,7 @@ ${peerList}
         replayBtn.textContent = '▶ Speak';
         replayBtn.addEventListener('click', () => {
           if (agent.sleeping) wakeAgent(agent);
-          speakText(m.text, agent);
+          speakText(m.text, agent, true);
         });
         div.appendChild(replayBtn);
       }
@@ -2358,6 +2483,7 @@ ${peerList}
     document.documentElement.style.setProperty('--accent', agent.primaryColor);
     hudName.textContent = agent.name;
     hudRole.textContent = `${agent.role} • ${agent.specialty}`;
+    syncVoiceControlsUI(agent);
     setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
     renderTabs();
     renderRoster();
