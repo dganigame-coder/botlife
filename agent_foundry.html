@@ -3,8 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Agent Foundry 3D — Sandboxed Cybernetic Mesh</title>
-  <!-- Client-side PDF & ZIP generators for agent artifacts -->
+  <title>Agent Foundry 3D — Multi-Provider (Gemini + Groq) Cybernetic Mesh</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
@@ -17,11 +16,11 @@
       --text-dim: #94a3b8;
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.25);
+      --groq: #f97316;
       --success: #10b981;
       --warn: #f59e0b;
       --sleep: #64748b;
       --danger: #ef4444;
-      --relay: #a855f7;
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -36,7 +35,6 @@
       overflow: hidden;
     }
 
-    /* Top API & Model Bar */
     header {
       background: var(--bg-panel);
       border-bottom: 1px solid var(--border);
@@ -51,7 +49,7 @@
     }
     .brand {
       font-weight: 700;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       letter-spacing: 0.6px;
       display: flex;
       align-items: center;
@@ -70,7 +68,7 @@
       color: var(--text-main);
       padding: 4px 8px;
       border-radius: 6px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
@@ -79,13 +77,20 @@
       font-weight: 600;
       transition: all 0.15s ease;
     }
-    button:hover { border-color: var(--accent); background: #1e2b45; }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #1e2b45; }
     button.primary {
       background: var(--accent);
       color: #060a12;
       border-color: var(--accent);
     }
-    button.primary:hover { filter: brightness(1.1); }
+    button.groq-btn {
+      border-color: rgba(249, 115, 22, 0.55);
+      color: #fdba74;
+    }
+    button.groq-btn:hover:not(:disabled) {
+      background: rgba(249, 115, 22, 0.2);
+      border-color: var(--groq);
+    }
     button.danger:hover { border-color: var(--danger); color: var(--danger); }
     button.active-toggle {
       border-color: var(--success);
@@ -99,7 +104,7 @@
     }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .persist-label {
-      font-size: 0.72rem;
+      font-size: 0.71rem;
       color: var(--text-dim);
       display: flex;
       align-items: center;
@@ -107,16 +112,14 @@
       cursor: pointer;
     }
 
-    /* Split Workspace */
     main {
       flex: 1;
       min-height: 0;
       display: grid;
-      grid-template-columns: 1.08fr 0.92fr;
+      grid-template-columns: 1.06fr 0.94fr;
       overflow: hidden;
     }
 
-    /* Left Pane: Multi-Agent WebGL Stage + Roster Cards + Spawn Bar */
     .stage-pane {
       position: relative;
       border-right: 1px solid var(--border);
@@ -129,7 +132,7 @@
     #webgl-container {
       flex: 1;
       width: 100%;
-      min-height: 160px;
+      min-height: 150px;
       position: relative;
       cursor: grab;
     }
@@ -147,16 +150,27 @@
       gap: 8px;
     }
     .hud-badge {
-      background: rgba(14, 21, 35, 0.85);
+      background: rgba(14, 21, 35, 0.86);
       backdrop-filter: blur(8px);
       border: 1px solid var(--border);
       padding: 6px 10px;
       border-radius: 8px;
       pointer-events: auto;
     }
-    .hud-badge h2 { font-size: 0.9rem; color: #fff; }
-    .hud-badge p { font-size: 0.72rem; color: var(--accent); margin-top: 2px; }
-    .hud-hint { font-size: 0.68rem; color: var(--text-dim); margin-top: 3px; }
+    .hud-badge h2 { font-size: 0.88rem; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .hud-badge p { font-size: 0.71rem; color: var(--accent); margin-top: 2px; }
+    .hud-hint { font-size: 0.67rem; color: var(--text-dim); margin-top: 3px; }
+
+    .provider-pill {
+      font-size: 0.62rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .provider-pill.gemini { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .provider-pill.groq { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.45); }
 
     .status-pill {
       font-size: 0.68rem;
@@ -169,23 +183,10 @@
       letter-spacing: 0.6px;
       white-space: nowrap;
     }
-    .status-pill.thinking {
-      background: rgba(245, 158, 11, 0.15);
-      border-color: rgba(245, 158, 11, 0.4);
-      color: var(--warn);
-    }
-    .status-pill.speaking {
-      background: rgba(56, 189, 248, 0.2);
-      border-color: rgba(56, 189, 248, 0.6);
-      color: #38bdf8;
-    }
-    .status-pill.sleeping {
-      background: rgba(100, 116, 139, 0.18);
-      border-color: rgba(100, 116, 139, 0.45);
-      color: #94a3b8;
-    }
+    .status-pill.thinking { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: var(--warn); }
+    .status-pill.speaking { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #38bdf8; }
+    .status-pill.sleeping { background: rgba(100, 116, 139, 0.18); border-color: rgba(100, 116, 139, 0.45); color: #94a3b8; }
 
-    /* Visual Agent Roster Strip */
     .roster-strip {
       background: rgba(10, 15, 26, 0.92);
       border-top: 1px solid var(--border);
@@ -197,15 +198,15 @@
       flex-shrink: 0;
     }
     .agent-card {
-      min-width: 158px;
-      max-width: 195px;
+      min-width: 168px;
+      max-width: 210px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 8px;
       padding: 5px 8px;
       display: flex;
       flex-direction: column;
-      gap: 4px;
+      gap: 3px;
       cursor: pointer;
       transition: all 0.15s ease;
       flex-shrink: 0;
@@ -215,46 +216,18 @@
       box-shadow: 0 0 12px var(--accent-glow);
       background: #1a2740;
     }
-    .agent-card.asleep {
-      opacity: 0.65;
-      border-style: dashed;
-    }
-    .card-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
-    }
+    .agent-card.asleep { opacity: 0.65; border-style: dashed; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
     .card-title {
-      display: flex;
-      align-items: center;
-      gap: 5px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #fff;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.77rem; font-weight: 700; color: #fff;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
     }
-    .card-role {
-      font-size: 0.68rem;
-      color: var(--text-dim);
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
-    .card-actions {
-      display: flex;
-      gap: 4px;
-      margin-top: 1px;
-    }
-    .card-actions button {
-      flex: 1;
-      padding: 2px 5px;
-      font-size: 0.66rem;
-    }
+    .card-role { font-size: 0.67rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-model-tag { font-size: 0.62rem; font-family: ui-monospace, monospace; color: #cbd5e1; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-actions { display: flex; gap: 4px; margin-top: 2px; }
+    .card-actions button { flex: 1; padding: 2px 5px; font-size: 0.65rem; }
 
-    /* Spawn Form */
     .spawn-bar {
       background: rgba(14, 21, 35, 0.96);
       border-top: 1px solid var(--border);
@@ -266,7 +239,6 @@
     }
     .spawn-bar input { flex: 1; min-width: 0; }
 
-    /* Right Pane: Agent Tabs, Voice Tuner, Task Bar & Chat */
     .chat-pane {
       display: flex;
       flex-direction: column;
@@ -286,15 +258,13 @@
       flex-shrink: 0;
     }
     .tab {
-      display: flex;
-      align-items: center;
-      gap: 6px;
+      display: flex; align-items: center; gap: 6px;
       padding: 6px 10px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-bottom: none;
       border-radius: 8px 8px 0 0;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
       color: var(--text-dim);
       cursor: pointer;
       white-space: nowrap;
@@ -308,34 +278,18 @@
     }
     .tab.asleep { opacity: 0.65; }
     .tab-add-btn {
-      padding: 4px 9px;
-      margin-bottom: 3px;
+      padding: 4px 9px; margin-bottom: 3px;
       background: rgba(56, 189, 248, 0.14);
       border: 1px dashed var(--accent);
       color: var(--accent);
-      border-radius: 6px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      cursor: pointer;
-      flex-shrink: 0;
+      border-radius: 6px; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; flex-shrink: 0;
     }
-    .tab-add-btn:hover {
-      background: var(--accent);
-      color: #060a12;
-    }
-    .tab-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-    }
-    .tab-close {
-      font-size: 0.9rem;
-      opacity: 0.6;
-      padding: 0 2px;
-    }
+    .tab-add-btn:hover { background: var(--accent); color: #060a12; }
+    .tab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .tab-close { font-size: 0.9rem; opacity: 0.6; padding: 0 2px; }
     .tab-close:hover { opacity: 1; color: var(--danger); }
 
-    /* Inline Quick-Spawn Popover inside Right Pane */
     .quick-spawn-drawer {
       display: none;
       padding: 7px 10px;
@@ -343,12 +297,12 @@
       border-bottom: 1px solid var(--accent);
       gap: 6px;
       align-items: center;
+      flex-wrap: wrap;
       flex-shrink: 0;
     }
     .quick-spawn-drawer.open { display: flex; }
-    .quick-spawn-drawer input { flex: 1; min-width: 0; }
+    .quick-spawn-drawer input { flex: 1; min-width: 140px; }
 
-    /* Telemetry Strip */
     .telemetry-bar {
       padding: 4px 10px;
       background: rgba(21, 31, 50, 0.75);
@@ -364,10 +318,9 @@
     }
     .telemetry-bar span b { color: var(--text-main); }
 
-    /* Zero-Cost Browser Voice Picker & Prosody Bar */
-    .voice-bar {
+    .agent-config-bar {
       padding: 4px 10px;
-      background: rgba(14, 21, 35, 0.9);
+      background: rgba(14, 21, 35, 0.94);
       border-bottom: 1px solid var(--border);
       font-size: 0.7rem;
       color: var(--text-dim);
@@ -377,22 +330,13 @@
       align-items: center;
       flex-shrink: 0;
     }
-    .voice-bar select {
-      max-width: 175px;
+    .agent-config-bar select {
+      max-width: 185px;
       padding: 2px 6px;
       font-size: 0.71rem;
     }
-    .voice-slider-group {
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
-    }
-    .voice-slider-group input[type="range"] {
-      width: 56px;
-      padding: 0;
-      accent-color: var(--accent);
-      cursor: pointer;
-    }
+    .voice-slider-group { display: inline-flex; align-items: center; gap: 3px; }
+    .voice-slider-group input[type="range"] { width: 48px; padding: 0; accent-color: var(--accent); cursor: pointer; }
 
     .task-bar {
       padding: 6px 10px;
@@ -403,9 +347,8 @@
       align-items: center;
       flex-shrink: 0;
     }
-    .task-bar input { flex: 1; min-width: 0; font-size: 0.78rem; }
+    .task-bar input { flex: 1; min-width: 0; font-size: 0.77rem; }
 
-    /* Messages */
     .messages {
       flex: 1;
       min-height: 0;
@@ -420,112 +363,63 @@
       max-width: 90%;
       padding: 8px 12px;
       border-radius: 10px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       line-height: 1.44;
       white-space: pre-wrap;
       word-wrap: break-word;
     }
-    .msg.user {
-      align-self: flex-end;
-      background: #1d4ed8;
-      color: #fff;
-      border-bottom-right-radius: 2px;
-    }
-    .msg.task {
-      align-self: flex-end;
-      background: #0f766e;
-      color: #fff;
-      border: 1px solid #14b8a6;
-      border-bottom-right-radius: 2px;
-    }
+    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 2px; }
+    .msg.task { align-self: flex-end; background: #0f766e; color: #fff; border: 1px solid #14b8a6; border-bottom-right-radius: 2px; }
     .msg.relay {
-      align-self: stretch;
-      max-width: 100%;
+      align-self: stretch; max-width: 100%;
       background: rgba(168, 85, 247, 0.12);
       border: 1px solid rgba(168, 85, 247, 0.45);
-      color: #e9d5ff;
-      font-size: 0.79rem;
+      color: #e9d5ff; font-size: 0.78rem;
     }
-    .msg.agent {
-      align-self: flex-start;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      border-bottom-left-radius: 2px;
-    }
-    .msg.system {
-      align-self: center;
-      font-size: 0.74rem;
-      color: var(--text-dim);
-      background: transparent;
-      border: 1px dashed var(--border);
-    }
+    .msg.agent { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+    .msg.system { align-self: center; font-size: 0.73rem; color: var(--text-dim); background: transparent; border: 1px dashed var(--border); }
 
-    /* Artifact Download & Sandbox Badges inside Chat */
-    .artifact-bar {
+    .msg-meta-footer {
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      margin-top: 8px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255,255,255,0.08);
+      align-items: center;
+      margin-top: 6px;
+      font-size: 0.67rem;
+      color: var(--text-dim);
+      font-family: ui-monospace, monospace;
     }
+    .artifact-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
     .artifact-btn {
-      padding: 3px 8px;
-      font-size: 0.71rem;
+      padding: 3px 8px; font-size: 0.71rem;
       background: rgba(16, 185, 129, 0.16);
       border: 1px solid rgba(16, 185, 129, 0.55);
-      color: #6ee7b7;
-      border-radius: 5px;
-      display: inline-flex;
-      align-items: center;
-      gap: 4px;
+      color: #6ee7b7; border-radius: 5px;
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .artifact-btn:hover { background: rgba(16, 185, 129, 0.3); color: #fff; }
-
     .speak-replay-btn {
-      display: inline-block;
-      margin-top: 6px;
-      padding: 2px 7px;
-      font-size: 0.69rem;
+      padding: 2px 7px; font-size: 0.68rem;
       background: rgba(255,255,255,0.06);
       border: 1px solid var(--border);
-      color: var(--text-dim);
-      border-radius: 4px;
+      color: var(--text-dim); border-radius: 4px;
     }
     .speak-replay-btn:hover { color: #fff; border-color: var(--accent); }
 
-    /* @mention Autocomplete Popup */
     .mention-popup {
-      position: absolute;
-      bottom: 54px;
-      left: 10px;
-      right: 10px;
-      background: #131d31;
-      border: 1px solid var(--accent);
-      border-radius: 8px;
+      position: absolute; bottom: 54px; left: 10px; right: 10px;
+      background: #131d31; border: 1px solid var(--accent); border-radius: 8px;
       box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
-      display: none;
-      flex-direction: column;
-      max-height: 160px;
-      overflow-y: auto;
-      z-index: 20;
+      display: none; flex-direction: column; max-height: 160px; overflow-y: auto; z-index: 20;
     }
     .mention-popup.open { display: flex; }
     .mention-item {
-      padding: 7px 12px;
-      font-size: 0.8rem;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      cursor: pointer;
-      border-bottom: 1px solid rgba(36, 50, 76, 0.5);
+      padding: 7px 12px; font-size: 0.79rem;
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; border-bottom: 1px solid rgba(36, 50, 76, 0.5);
     }
-    .mention-item:hover, .mention-item.active {
-      background: rgba(56, 189, 248, 0.18);
-      color: #fff;
-    }
+    .mention-item:hover { background: rgba(56, 189, 248, 0.18); color: #fff; }
 
-    /* Chat Input */
     .chat-input-area {
       padding: 8px 10px;
       padding-bottom: max(8px, env(safe-area-inset-bottom));
@@ -536,43 +430,17 @@
       flex-shrink: 0;
     }
     .chat-input-area textarea {
-      flex: 1;
-      min-width: 0;
-      background: var(--bg-card);
-      border: 1px solid var(--border);
-      color: var(--text-main);
-      border-radius: 8px;
-      padding: 7px 10px;
-      font-family: inherit;
-      font-size: 0.86rem;
-      resize: none;
-      height: 38px;
-      outline: none;
+      flex: 1; min-width: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-main); border-radius: 8px; padding: 7px 10px;
+      font-family: inherit; font-size: 0.85rem; resize: none; height: 38px; outline: none;
     }
     .chat-input-area textarea:focus { border-color: var(--accent); }
 
-    /* Mobile Responsive Tuning */
     @media (max-width: 900px) {
-      main {
-        grid-template-columns: 1fr;
-        grid-template-rows: 38% 62%;
-      }
-      .stage-pane {
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-      }
-      #webgl-container {
-        min-height: 105px;
-      }
-      .hud-badge {
-        padding: 4px 8px;
-      }
-      .hud-badge h2 { font-size: 0.82rem; }
-      .hud-badge p, .hud-hint { font-size: 0.65rem; }
-      .roster-strip { padding: 4px 6px; }
-      .agent-card { min-width: 140px; padding: 4px 7px; }
-      .spawn-bar, .task-bar, .chat-input-area { padding: 5px 8px; }
-      .voice-bar select { max-width: 135px; }
+      main { grid-template-columns: 1fr; grid-template-rows: 37% 63%; }
+      .stage-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      #webgl-container { min-height: 100px; }
     }
   </style>
 </head>
@@ -583,21 +451,21 @@
     <span>◆ AGENT FOUNDRY 3D</span>
   </div>
   <form class="api-controls" onsubmit="return false;">
-    <input type="password" id="apiKeyInput" autocomplete="off" placeholder="Gemini API Key..." size="14" />
+    <input type="password" id="geminiKeyInput" autocomplete="off" placeholder="Gemini Key..." size="11" title="Google Gemini API Key" />
+    <button type="button" id="fetchGeminiBtn" title="Discover active Gemini 3 / 4 models">Gemini Models</button>
+
+    <input type="password" id="groqKeyInput" autocomplete="off" placeholder="Groq Key (gsk_...)..." size="13" title="Groq LPU API Key" />
+    <button type="button" id="fetchGroqBtn" class="groq-btn" title="Discover & probe active Groq chat models">Groq Models</button>
+
     <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
-      <input type="checkbox" id="persistKeyChk" /> Save Key
+      <input type="checkbox" id="persistKeyChk" /> Persist Keys
     </label>
-    <button type="button" id="fetchModelsBtn">Fetch Models</button>
-    <select id="modelSelect" title="Auto-prioritizes fast, low-cost Flash-Lite / Flash models">
-      <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite (Fast)</option>
-      <option value="gemini-3.8-flash">gemini-3.8-flash (Balanced)</option>
-      <option value="gemini-4-argon">gemini-4-argon (Reasoning)</option>
-    </select>
-    <button type="button" id="mountSandboxBtn" title="Mount a local folder so agents can read/write real files exclusively inside it">📁 Mount Sandbox</button>
-    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow agents to collaborate & spawn new specialists dynamically">🔗 Auto-Spawn: ON</button>
-    <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice Output">🔊 Voice</button>
-    <button type="button" id="exportBtn" title="Export saved agents & histories as JSON">Export</button>
-    <button type="button" id="importBtn" title="Restore saved agents & histories from JSON">Import</button>
+
+    <button type="button" id="mountSandboxBtn" title="Mount a local folder for real file I/O">📁 Sandbox</button>
+    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow Lead to autonomously spawn & route specialists across Gemini & Groq">🔗 Auto-Mesh: ON</button>
+    <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice">🔊 Voice</button>
+    <button type="button" id="exportBtn">Export</button>
+    <button type="button" id="importBtn">Import</button>
     <input type="file" id="importFileInput" accept=".json" style="display:none" />
   </form>
 </header>
@@ -608,30 +476,32 @@
     <div id="webgl-container"></div>
     <div class="agent-hud">
       <div class="hud-badge">
-        <h2 id="hudName">Architect Prime</h2>
-        <p id="hudRole">System Architect • Modular design & APIs</p>
+        <h2><span id="hudName">Architect Prime</span> <span id="hudProviderBadge" class="provider-pill gemini">GEMINI</span></h2>
+        <p id="hudRole">Lead System Architect • Modular design & APIs</p>
         <div class="hud-hint" id="saveStatus">● Saved locally • Click any android to focus</div>
       </div>
       <div class="status-pill" id="hudStatus">IDLE</div>
     </div>
 
-    <!-- Interactive Agent Cards on Left Pane -->
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'Data Analyst', 'UI Designer')..." required />
-      <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
+      <input type="text" id="newRoleInput" placeholder="Raise agent (e.g., 'Python Parser', 'Security Auditor', 'Data Analyst', 'UI Designer')..." required />
+      <select id="spawnEngineSelect" title="Choose initial provider/model for the new agent">
+        <option value="auto">Engine: Auto</option>
+      </select>
+      <button type="submit" class="primary" id="spawnBtn">+ Raise</button>
     </form>
   </section>
 
-  <!-- Right Half: Tabbed Conversations, Voice Tuner, Quick-Spawn Drawer & Task Dispatch -->
+  <!-- Right Half: Tabbed Conversations, Per-Agent Engine & Voice Tuner, Task Dispatch -->
   <section class="chat-pane">
     <div class="tabs-bar" id="tabsBar"></div>
 
-    <!-- Inline Right-Side Quick-Spawn Drawer -->
     <form class="quick-spawn-drawer" id="quickSpawnForm">
       <input type="text" id="quickRoleInput" placeholder="New agent role (e.g., 'SQL Optimizer', 'UI Designer')..." required />
-      <button type="submit" class="primary" id="quickSpawnBtn">Spawn Here</button>
+      <select id="quickEngineSelect"></select>
+      <button type="submit" class="primary" id="quickSpawnBtn">Spawn</button>
       <button type="button" id="closeQuickSpawnBtn">Cancel</button>
     </form>
 
@@ -646,36 +516,34 @@
       </div>
     </div>
 
-    <!-- Per-Agent Free Browser Voice Selector & Pitch/Speed Controls -->
-    <div class="voice-bar">
+    <!-- Per-Agent Engine (Gemini / Groq) & Browser Voice Bar -->
+    <div class="agent-config-bar">
+      <label for="agentEngineSelect">🧠 Engine:</label>
+      <select id="agentEngineSelect" title="Assign Gemini or Groq LPU model to this specific agent"></select>
+
       <label for="agentVoiceSelect">🎙️ Voice:</label>
-      <select id="agentVoiceSelect" title="Select any local/OS voice installed on your device (0 API tokens)">
-        <option value="">Auto (Archetype)</option>
+      <select id="agentVoiceSelect" title="Local OS voice (0 tokens)">
+        <option value="">Auto</option>
       </select>
-      <span class="voice-slider-group" title="Voice Pitch">
-        Pitch <input type="range" id="agentPitchSlider" min="0.6" max="1.4" step="0.05" value="0.95" />
-        <b id="agentPitchVal">0.95</b>
+      <span class="voice-slider-group">
+        P <input type="range" id="agentPitchSlider" min="0.6" max="1.4" step="0.05" value="0.95" />
       </span>
-      <span class="voice-slider-group" title="Speaking Speed">
-        Speed <input type="range" id="agentRateSlider" min="0.7" max="1.4" step="0.05" value="1.04" />
-        <b id="agentRateVal">1.04</b>
+      <span class="voice-slider-group">
+        S <input type="range" id="agentRateSlider" min="0.7" max="1.4" step="0.05" value="1.04" />
       </span>
-      <button type="button" id="testVoiceBtn" style="padding: 2px 6px; font-size: 0.68rem;" title="Preview this agent's voice">▶ Test</button>
+      <button type="button" id="testVoiceBtn" style="padding: 2px 6px; font-size: 0.68rem;">▶</button>
     </div>
 
-    <!-- Direct Task Assignment Bar -->
     <form class="task-bar" id="taskForm">
-      <input type="text" id="taskInput" placeholder="Assign task (e.g., 'Build a landing page & save as index.html' or 'Generate PDF report')..." required />
+      <input type="text" id="taskInput" placeholder="Assign task (Lead favors Gemini, and dynamically spawns Groq specialists when faster/more efficient)..." required />
       <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign</button>
     </form>
 
     <div class="messages" id="messagesContainer"></div>
-
-    <!-- @Mention Autocomplete Menu -->
     <div class="mention-popup" id="mentionPopup"></div>
 
     <form class="chat-input-area" id="chatForm">
-      <textarea id="chatInput" placeholder="Ask to build files, PDFs, ZIP systems, or '@AgentName'..." required></textarea>
+      <textarea id="chatInput" placeholder="Message active agent, '@AgentName', or delegate a complex task..." required></textarea>
       <button type="submit" class="primary" id="sendBtn">Send</button>
     </form>
   </section>
@@ -695,9 +563,11 @@
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
   // ==========================================
-  // 1. PERSISTENT STATE, SANDBOX & VOICE CONFIG
+  // 1. MULTI-PROVIDER STATE & CATALOGS
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v6';
+  const STORAGE_KEY = 'gemini_foundry_agents_v8';
+  const GROQ_BASE = 'https://api.groq.com/openai/v1';
+  const GROQ_NON_CHAT_KEYWORDS = ['whisper', 'orpheus', 'guard', 'safeguard', 'tts', 'embed'];
   const MAX_HISTORY_TURNS = 6;
   const MAX_DELEGATION_HOPS = 2;
 
@@ -709,13 +579,28 @@
     guardian:  { pitch: 0.84, rate: 0.96 }
   };
 
+  const DEFAULT_GEMINI_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-argon'
+  ];
+
+  const DEFAULT_GROQ_MODELS = [
+    'llama-3.3-70b-versatile',
+    'openai/gpt-oss-120b',
+    'qwen/qwen3-32b',
+    'llama-3.1-8b-instant'
+  ];
+
   const DEFAULT_AGENTS = [
     {
       id: 'agent-default-1',
       name: 'Architect Prime',
-      role: 'System Architect',
-      specialty: 'Modular design, full-stack systems, PDFs & APIs',
+      role: 'Lead System Architect',
+      specialty: 'Orchestration, modular design, multi-provider routing & APIs',
       archetype: 'architect',
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
       primaryColor: '#56b4f9',
       secondaryColor: '#38f2ff',
       symbolCount: 4,
@@ -724,21 +609,23 @@
       voiceRate: 1.04,
       sleeping: false,
       status: 'IDLE',
-      systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Build working code files, multi-file ZIP systems, and formatted PDF documents on request.',
+      systemPrompt: 'You are Architect Prime, the Lead System Architect. You coordinate specialist agents, defaulting to Gemini for architecture, multi-file systems, and deep synthesis while selectively routing fast boilerplate coding, regex/JSON/SQL parsing, or unit-test sub-tasks to Groq LPU specialists when available.',
       history: [
-        { role: 'model', text: 'Architect Prime online. Raise specialized agents (Coder, Security Auditor, Data Analyst, UI Designer) to see distinct cybernetic builds, or mount a sandbox folder to generate real files.' }
+        { role: 'model', text: 'Architect Prime online. Enter your Gemini and/or Groq API keys above and probe models. By default I favor Gemini for architecture and synthesis, and selectively recruit Groq LPU specialists when ultra-fast code or data parsing is more efficient.' }
       ]
     }
   ];
 
   function loadSavedState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gemini_foundry_agents_v5');
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gemini_foundry_agents_v7');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
           parsed.agents.forEach(a => {
             a.status = a.sleeping ? 'SLEEPING' : 'IDLE';
+            a.provider = a.provider || 'gemini';
+            a.model = a.model || (a.provider === 'groq' ? DEFAULT_GROQ_MODELS[0] : DEFAULT_GEMINI_MODELS[0]);
             const def = ARCHETYPE_VOICE_PROFILES[a.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
             if (typeof a.voiceName !== 'string') a.voiceName = '';
             if (typeof a.voicePitch !== 'number') a.voicePitch = def.pitch;
@@ -747,24 +634,30 @@
           return {
             agents: parsed.agents,
             activeAgentId: parsed.activeAgentId || parsed.agents[0].id,
-            totalTokens: parsed.totalTokens || 0
+            totalTokens: parsed.totalTokens || 0,
+            geminiModels: Array.isArray(parsed.geminiModels) && parsed.geminiModels.length ? parsed.geminiModels : [...DEFAULT_GEMINI_MODELS],
+            groqModels: Array.isArray(parsed.groqModels) && parsed.groqModels.length ? parsed.groqModels : [...DEFAULT_GROQ_MODELS]
           };
         }
       }
     } catch (e) {
-      console.warn('Could not restore saved agents:', e);
+      console.warn('Restore failed:', e);
     }
     return {
       agents: structuredClone(DEFAULT_AGENTS),
       activeAgentId: DEFAULT_AGENTS[0].id,
-      totalTokens: 0
+      totalTokens: 0,
+      geminiModels: [...DEFAULT_GEMINI_MODELS],
+      groqModels: [...DEFAULT_GROQ_MODELS]
     };
   }
 
   const restored = loadSavedState();
   const state = {
-    apiKey: '',
-    model: 'gemini-3.5-flash-lite',
+    geminiKey: '',
+    groqKey: '',
+    geminiModels: restored.geminiModels,
+    groqModels: restored.groqModels,
     totalTokens: restored.totalTokens,
     activeAgentId: restored.activeAgentId,
     voiceEnabled: true,
@@ -785,52 +678,212 @@
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         agents: serializable,
         activeAgentId: state.activeAgentId,
-        totalTokens: state.totalTokens
+        totalTokens: state.totalTokens,
+        geminiModels: state.geminiModels,
+        groqModels: state.groqModels
       }));
       if (saveStatusEl) {
         const sbTag = state.sandboxHandle ? ` • Sandbox: ${state.sandboxHandle.name}` : '';
         saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${sbTag}`;
       }
-    } catch (e) {
-      console.warn('Local storage save failed:', e);
-    }
+    } catch (e) {}
   }
 
-  // API Key Storage
-  const apiKeyInput = document.getElementById('apiKeyInput');
+  // API Key Storage (sessionStorage default, optional localStorage persistence)
+  const geminiKeyInput = document.getElementById('geminiKeyInput');
+  const groqKeyInput = document.getElementById('groqKeyInput');
   const persistKeyChk = document.getElementById('persistKeyChk');
-  const modelSelect = document.getElementById('modelSelect');
 
-  const savedLocal = localStorage.getItem('gemini_foundry_key');
-  const savedSession = sessionStorage.getItem('gemini_foundry_key');
-  if (savedLocal) {
-    state.apiKey = savedLocal;
-    apiKeyInput.value = savedLocal;
-    persistKeyChk.checked = true;
-  } else if (savedSession) {
-    state.apiKey = savedSession;
-    apiKeyInput.value = savedSession;
+  (function restoreKeys() {
+    const gLocal = localStorage.getItem('gemini_foundry_key');
+    const gSession = sessionStorage.getItem('gemini_foundry_key');
+    const qLocal = localStorage.getItem('groq_api_key');
+    const qSession = sessionStorage.getItem('groq_api_key');
+
+    if (gLocal || qLocal) persistKeyChk.checked = true;
+    state.geminiKey = gLocal || gSession || '';
+    state.groqKey = qLocal || qSession || '';
+    geminiKeyInput.value = state.geminiKey;
+    groqKeyInput.value = state.groqKey;
+  })();
+
+  function syncApiKeys() {
+    state.geminiKey = geminiKeyInput.value.trim();
+    state.groqKey = groqKeyInput.value.trim();
+
+    sessionStorage.removeItem('gemini_foundry_key');
+    localStorage.removeItem('gemini_foundry_key');
+    sessionStorage.removeItem('groq_api_key');
+    localStorage.removeItem('groq_api_key');
+
+    const targetStore = persistKeyChk.checked ? localStorage : sessionStorage;
+    if (state.geminiKey) targetStore.setItem('gemini_foundry_key', state.geminiKey);
+    if (state.groqKey) targetStore.setItem('groq_api_key', state.groqKey);
   }
+  geminiKeyInput.addEventListener('input', syncApiKeys);
+  groqKeyInput.addEventListener('input', syncApiKeys);
+  persistKeyChk.addEventListener('change', syncApiKeys);
 
-  function syncApiKey() {
-    state.apiKey = apiKeyInput.value.trim();
-    if (persistKeyChk.checked) {
-      localStorage.setItem('gemini_foundry_key', state.apiKey);
-      sessionStorage.removeItem('gemini_foundry_key');
-    } else {
-      sessionStorage.setItem('gemini_foundry_key', state.apiKey);
-      localStorage.removeItem('gemini_foundry_key');
+  // Populate Engine Selectors (Agent Bar + Spawn Bars)
+  const agentEngineSelect = document.getElementById('agentEngineSelect');
+  const spawnEngineSelect = document.getElementById('spawnEngineSelect');
+  const quickEngineSelect = document.getElementById('quickEngineSelect');
+
+  function rebuildEngineDropdowns() {
+    const buildGroups = (includeAuto = false) => {
+      let html = includeAuto ? `<option value="auto">Engine: Auto (Smart Route)</option>` : '';
+      if (state.geminiModels.length > 0) {
+        html += `<optgroup label="Google Gemini">`;
+        state.geminiModels.forEach(m => {
+          html += `<option value="gemini:${m}">Gemini • ${m}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+      if (state.groqModels.length > 0) {
+        html += `<optgroup label="Groq LPU (Ultra-Fast)">`;
+        state.groqModels.forEach(m => {
+          html += `<option value="groq:${m}">Groq • ${m}</option>`;
+        });
+        html += `</optgroup>`;
+      }
+      return html;
+    };
+
+    agentEngineSelect.innerHTML = buildGroups(false);
+    spawnEngineSelect.innerHTML = buildGroups(true);
+    quickEngineSelect.innerHTML = buildGroups(true);
+
+    const active = getActiveAgent();
+    if (active) {
+      const val = `${active.provider}:${active.model}`;
+      if (![...agentEngineSelect.options].some(o => o.value === val)) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = `${active.provider === 'groq' ? 'Groq' : 'Gemini'} • ${active.model}`;
+        agentEngineSelect.appendChild(opt);
+      }
+      agentEngineSelect.value = val;
     }
   }
-  apiKeyInput.addEventListener('input', syncApiKey);
-  persistKeyChk.addEventListener('change', syncApiKey);
-  modelSelect.addEventListener('change', (e) => state.model = e.target.value);
+
+  agentEngineSelect.addEventListener('change', () => {
+    const agent = getActiveAgent();
+    const [prov, ...rest] = agentEngineSelect.value.split(':');
+    agent.provider = prov;
+    agent.model = rest.join(':');
+    persistAgents();
+    updateHudEngineBadge(agent);
+    renderRoster();
+    addSystemNote(`${agent.name} switched engine to ${agent.provider.toUpperCase()} (${agent.model}).`);
+  });
 
   // ==========================================
-  // 2. SANDBOX FOLDER ACCESS & ARTIFACT ENGINE
+  // 2. DYNAMIC MODEL DISCOVERY (GEMINI + GROQ)
+  // ==========================================
+  document.getElementById('fetchGeminiBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.geminiKey) {
+      alert('Enter your Gemini API key first.');
+      return;
+    }
+    const btn = document.getElementById('fetchGeminiBtn');
+    btn.disabled = true;
+    btn.textContent = 'Probing...';
+
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.geminiKey)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const valid = (data.models || [])
+        .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+        .map(m => m.name.replace('models/', ''))
+        .filter(name => /gemini-(3|4)/i.test(name) && !/(image|tts|live|transcribe|omni)/i.test(name));
+
+      if (valid.length > 0) {
+        valid.sort((a, b) => {
+          const score = (n) => n.includes('flash-lite') ? 1 : n.includes('flash') ? 2 : n.includes('argon') ? 3 : 4;
+          return score(a) - score(b);
+        });
+        state.geminiModels = valid;
+        rebuildEngineDropdowns();
+        persistAgents();
+        addSystemNote(`Gemini discovery complete: ${valid.length} active models loaded (${valid[0]} prioritized).`);
+      }
+    } catch (err) {
+      alert(`Gemini model check failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Gemini Models';
+    }
+  });
+
+  document.getElementById('fetchGroqBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.groqKey) {
+      alert('Enter your Groq API key (gsk_...) first.');
+      return;
+    }
+    const btn = document.getElementById('fetchGroqBtn');
+    btn.disabled = true;
+    btn.textContent = 'Probing Groq...';
+
+    const headers = {
+      'Authorization': `Bearer ${state.groqKey}`,
+      'Content-Type': 'application/json'
+    };
+
+    try {
+      const res = await fetch(`${GROQ_BASE}/models`, { headers });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error?.message || `HTTP ${res.status}`);
+      }
+      const { data } = await res.json();
+      const activeChatCandidates = (data || [])
+        .filter(m => m.active && !GROQ_NON_CHAT_KEYWORDS.some(k => m.id.toLowerCase().includes(k)));
+
+      const workingGroq = [];
+      for (const m of activeChatCandidates) {
+        try {
+          const probe = await fetch(`${GROQ_BASE}/chat/completions`, {
+            method: "POST",
+            headers,
+            body: JSON.stringify({
+              model: m.id,
+              messages: [{ role: 'user', content: 'hi' }],
+              max_tokens: 1
+            })
+          });
+          if (probe.ok) workingGroq.push(m.id);
+        } catch (_) {}
+      }
+
+      if (workingGroq.length > 0) {
+        const preferred = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
+        workingGroq.sort((a, b) => {
+          const ia = preferred.indexOf(a);
+          const ib = preferred.indexOf(b);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        });
+        state.groqModels = workingGroq;
+        rebuildEngineDropdowns();
+        persistAgents();
+        addSystemNote(`Groq LPU discovery complete: ${workingGroq.length} working chat models verified (${workingGroq.join(', ')}).`);
+      } else {
+        alert('No accessible Groq chat models found for this key.');
+      }
+    } catch (err) {
+      alert(`Groq model check failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Groq Models';
+    }
+  });
+
+  // ==========================================
+  // 3. SANDBOX FOLDER & ARTIFACT ENGINE
   // ==========================================
   const mountSandboxBtn = document.getElementById('mountSandboxBtn');
-
   mountSandboxBtn.addEventListener('click', async () => {
     if (!('showDirectoryPicker' in window)) {
       alert('Direct folder mounting is not supported in this browser. Agents will still generate downloadable files, ZIPs, and PDFs directly in chat.');
@@ -838,34 +891,26 @@
     }
     try {
       state.sandboxHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
-      mountSandboxBtn.textContent = `📁 Sandbox: ${state.sandboxHandle.name}`;
+      mountSandboxBtn.textContent = `📁 ${state.sandboxHandle.name}`;
       mountSandboxBtn.classList.add('sandbox-mounted');
       persistAgents();
-      addSystemNote(`Mounted sandbox folder "${state.sandboxHandle.name}". Agents are strictly scoped inside this directory.`);
+      addSystemNote(`Mounted sandbox folder "${state.sandboxHandle.name}".`);
     } catch (err) {
-      if (err.name !== 'AbortError') {
-        alert(`Sandbox mount failed: ${err.message}`);
-      }
+      if (err.name !== 'AbortError') alert(`Sandbox mount failed: ${err.message}`);
     }
   });
 
   function sanitizeSandboxParts(relativePath) {
-    return relativePath
-      .replace(/\\/g, '/')
-      .split('/')
-      .map(s => s.trim())
-      .filter(s => s && s !== '.' && s !== '..');
+    return relativePath.replace(/\\/g, '/').split('/').map(s => s.trim()).filter(s => s && s !== '.' && s !== '..');
   }
 
   async function writeToSandbox(relativePath, data) {
     if (!state.sandboxHandle) return false;
     const parts = sanitizeSandboxParts(relativePath);
-    if (parts.length === 0) throw new Error('Invalid sandbox file path.');
+    if (parts.length === 0) throw new Error('Invalid path.');
     const fileName = parts.pop();
     let dir = state.sandboxHandle;
-    for (const folder of parts) {
-      dir = await dir.getDirectoryHandle(folder, { create: true });
-    }
+    for (const folder of parts) dir = await dir.getDirectoryHandle(folder, { create: true });
     const fileHandle = await dir.getFileHandle(fileName, { create: true });
     const writable = await fileHandle.createWritable();
     await writable.write(data);
@@ -874,49 +919,28 @@
   }
 
   async function readFromSandbox(relativePath) {
-    if (!state.sandboxHandle) {
-      throw new Error('No sandbox folder mounted. Click "📁 Mount Sandbox" first.');
-    }
+    if (!state.sandboxHandle) throw new Error('No sandbox folder mounted.');
     const parts = sanitizeSandboxParts(relativePath);
-    if (parts.length === 0) throw new Error('Invalid sandbox file path.');
     const fileName = parts.pop();
     let dir = state.sandboxHandle;
-    for (const folder of parts) {
-      dir = await dir.getDirectoryHandle(folder, { create: false });
-    }
+    for (const folder of parts) dir = await dir.getDirectoryHandle(folder, { create: false });
     const fileHandle = await dir.getFileHandle(fileName, { create: false });
-    const file = await fileHandle.getFile();
-    return await file.text();
+    return await (await fileHandle.getFile()).text();
   }
 
   function buildPdfBlob(title, bodyText) {
-    const jspdfLib = window.jspdf;
-    if (!jspdfLib?.jsPDF) {
-      throw new Error('jsPDF library failed to load.');
-    }
-    const doc = new jspdfLib.jsPDF({ unit: 'pt', format: 'a4' });
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
     const margin = 48;
-    const maxLineWidth = pageWidth - margin * 2;
-
+    const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
+    const pageHeight = doc.internal.pageSize.getHeight();
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(16);
     doc.text(title.replace(/\.pdf$/i, ''), margin, 56);
-
-    doc.setDrawColor(56, 189, 248);
-    doc.setLineWidth(1.2);
-    doc.line(margin, 66, pageWidth - margin, 66);
-
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10.5);
-    const lines = doc.splitTextToSize(bodyText.trim(), maxLineWidth);
-    let y = 88;
-    for (const line of lines) {
-      if (y > pageHeight - margin) {
-        doc.addPage();
-        y = margin;
-      }
+    let y = 86;
+    for (const line of doc.splitTextToSize(bodyText.trim(), maxLineWidth)) {
+      if (y > pageHeight - margin) { doc.addPage(); y = margin; }
       doc.text(line, margin, y);
       y += 15;
     }
@@ -938,194 +962,109 @@
     const artifacts = [];
     let cleanedText = rawText;
 
-    const pdfRegex = /\[\[PDF:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/PDF\]\]/gi;
-    for (const match of rawText.matchAll(pdfRegex)) {
-      const rawName = match[1].trim();
-      const filename = rawName.toLowerCase().endsWith('.pdf') ? rawName : `${rawName}.pdf`;
-      const content = match[2].trim();
+    for (const match of rawText.matchAll(/\[\[PDF:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/PDF\]\]/gi)) {
+      const filename = match[1].trim().toLowerCase().endsWith('.pdf') ? match[1].trim() : `${match[1].trim()}.pdf`;
       try {
-        const blob = buildPdfBlob(filename, content);
+        const blob = buildPdfBlob(filename, match[2].trim());
         const savedInSandbox = await writeToSandbox(filename, blob).catch(() => false);
         triggerBlobDownload(blob, filename);
-        artifacts.push({
-          name: filename,
-          type: 'PDF',
-          savedInSandbox,
-          blob
-        });
+        artifacts.push({ name: filename, type: 'PDF', savedInSandbox, blob });
       } catch (err) {
         artifacts.push({ name: filename, type: 'ERROR', error: err.message });
       }
       cleanedText = cleanedText.replace(match[0], `\n📄 [Generated PDF: ${filename}]\n`);
     }
 
-    const zipRegex = /\[\[ZIP:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/ZIP\]\]/gi;
-    for (const match of rawText.matchAll(zipRegex)) {
-      const rawName = match[1].trim();
-      const zipName = rawName.toLowerCase().endsWith('.zip') ? rawName : `${rawName}.zip`;
-      const bundleBody = match[2];
+    for (const match of rawText.matchAll(/\[\[ZIP:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/ZIP\]\]/gi)) {
+      const zipName = match[1].trim().toLowerCase().endsWith('.zip') ? match[1].trim() : `${match[1].trim()}.zip`;
       try {
-        if (!window.JSZip) throw new Error('JSZip library not loaded.');
         const zip = new window.JSZip();
-        const fileSections = bundleBody.split(/^===\s*(.+?)\s*===$/gm);
-        let fileCount = 0;
-
-        for (let i = 1; i < fileSections.length; i += 2) {
-          const relPath = fileSections[i].trim();
-          const fileContent = (fileSections[i + 1] || '').replace(/^\r?\n/, '');
-          const cleanRel = sanitizeSandboxParts(relPath).join('/');
+        const sections = match[2].split(/^===\s*(.+?)\s*===$/gm);
+        let count = 0;
+        for (let i = 1; i < sections.length; i += 2) {
+          const cleanRel = sanitizeSandboxParts(sections[i].trim()).join('/');
+          const content = (sections[i + 1] || '').replace(/^\r?\n/, '');
           if (cleanRel) {
-            zip.file(cleanRel, fileContent);
-            fileCount++;
-            if (state.sandboxHandle) {
-              await writeToSandbox(cleanRel, fileContent).catch(() => {});
-            }
+            zip.file(cleanRel, content);
+            count++;
+            if (state.sandboxHandle) await writeToSandbox(cleanRel, content).catch(() => {});
           }
         }
-
-        if (fileCount === 0) {
-          zip.file('README.md', bundleBody.trim());
-          fileCount = 1;
-        }
-
+        if (count === 0) { zip.file('README.md', match[2].trim()); count = 1; }
         const blob = await zip.generateAsync({ type: 'blob' });
         const savedInSandbox = await writeToSandbox(zipName, blob).catch(() => false);
         triggerBlobDownload(blob, zipName);
-        artifacts.push({
-          name: `${zipName} (${fileCount} files)`,
-          downloadName: zipName,
-          type: 'ZIP',
-          savedInSandbox,
-          blob
-        });
+        artifacts.push({ name: `${zipName} (${count} files)`, downloadName: zipName, type: 'ZIP', savedInSandbox, blob });
       } catch (err) {
         artifacts.push({ name: zipName, type: 'ERROR', error: err.message });
       }
       cleanedText = cleanedText.replace(match[0], `\n📦 [Built System Archive: ${zipName}]\n`);
     }
 
-    const fileRegex = /\[\[FILE:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/FILE\]\]/gi;
-    for (const match of rawText.matchAll(fileRegex)) {
+    for (const match of rawText.matchAll(/\[\[FILE:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/FILE\]\]/gi)) {
       const relPath = match[1].trim();
       const baseName = sanitizeSandboxParts(relPath).pop() || 'artifact.txt';
       const content = match[2].replace(/^\r?\n/, '');
       try {
         const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
         const savedInSandbox = await writeToSandbox(relPath, content).catch(() => false);
-        if (!savedInSandbox) {
-          triggerBlobDownload(blob, baseName);
-        }
-        artifacts.push({
-          name: relPath,
-          downloadName: baseName,
-          type: 'FILE',
-          savedInSandbox,
-          blob
-        });
+        if (!savedInSandbox) triggerBlobDownload(blob, baseName);
+        artifacts.push({ name: relPath, downloadName: baseName, type: 'FILE', savedInSandbox, blob });
       } catch (err) {
         artifacts.push({ name: relPath, type: 'ERROR', error: err.message });
       }
       cleanedText = cleanedText.replace(match[0], `\n💾 [Created File: ${relPath}]\n`);
     }
 
-    return {
-      cleanedText: cleanedText.trim(),
-      artifacts
-    };
+    return { cleanedText: cleanedText.trim(), artifacts };
   }
 
   // ==========================================
-  // 3. ZERO-COST WEB SPEECH API VOICE PICKER & LIP-SYNC
+  // 4. ZERO-COST BROWSER VOICE ENGINE
   // ==========================================
   const agentVoiceSelect = document.getElementById('agentVoiceSelect');
   const agentPitchSlider = document.getElementById('agentPitchSlider');
-  const agentPitchVal = document.getElementById('agentPitchVal');
   const agentRateSlider = document.getElementById('agentRateSlider');
-  const agentRateVal = document.getElementById('agentRateVal');
-  const testVoiceBtn = document.getElementById('testVoiceBtn');
-
   let availableVoices = [];
+
   function loadVoices() {
     if (!('speechSynthesis' in window)) return;
     availableVoices = window.speechSynthesis.getVoices();
-    if (!agentVoiceSelect) return;
-
-    const currentAgent = state.agents.find(a => a.id === state.activeAgentId);
-    const savedChoice = currentAgent?.voiceName || '';
-
-    agentVoiceSelect.innerHTML = '<option value="">Auto (Archetype)</option>';
+    const cur = getActiveAgent()?.voiceName || '';
+    agentVoiceSelect.innerHTML = '<option value="">Auto</option>';
     availableVoices.forEach(v => {
       const opt = document.createElement('option');
       opt.value = v.name;
       opt.textContent = `${v.name} (${v.lang})`;
       agentVoiceSelect.appendChild(opt);
     });
-    agentVoiceSelect.value = savedChoice;
+    agentVoiceSelect.value = cur;
   }
-
   loadVoices();
-  if ('speechSynthesis' in window) {
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-  }
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices;
 
   function syncVoiceControlsUI(agent) {
     if (!agent) return;
     const def = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
     agentVoiceSelect.value = agent.voiceName || '';
-    const pitch = typeof agent.voicePitch === 'number' ? agent.voicePitch : def.pitch;
-    const rate = typeof agent.voiceRate === 'number' ? agent.voiceRate : def.rate;
-    agentPitchSlider.value = pitch;
-    agentPitchVal.textContent = pitch.toFixed(2);
-    agentRateSlider.value = rate;
-    agentRateVal.textContent = rate.toFixed(2);
+    agentPitchSlider.value = agent.voicePitch ?? def.pitch;
+    agentRateSlider.value = agent.voiceRate ?? def.rate;
   }
 
-  agentVoiceSelect.addEventListener('change', () => {
-    const agent = getActiveAgent();
-    agent.voiceName = agentVoiceSelect.value;
-    persistAgents();
+  agentVoiceSelect.addEventListener('change', () => { getActiveAgent().voiceName = agentVoiceSelect.value; persistAgents(); });
+  agentPitchSlider.addEventListener('input', () => { getActiveAgent().voicePitch = parseFloat(agentPitchSlider.value); persistAgents(); });
+  agentRateSlider.addEventListener('input', () => { getActiveAgent().voiceRate = parseFloat(agentRateSlider.value); persistAgents(); });
+  document.getElementById('testVoiceBtn').addEventListener('click', () => {
+    const a = getActiveAgent();
+    if (a.sleeping) wakeAgent(a);
+    speakText(`${a.name} online on ${a.provider}.`, a, true);
   });
-
-  agentPitchSlider.addEventListener('input', () => {
-    const agent = getActiveAgent();
-    agent.voicePitch = parseFloat(agentPitchSlider.value);
-    agentPitchVal.textContent = agent.voicePitch.toFixed(2);
-    persistAgents();
-  });
-
-  agentRateSlider.addEventListener('input', () => {
-    const agent = getActiveAgent();
-    agent.voiceRate = parseFloat(agentRateSlider.value);
-    agentRateVal.textContent = agent.voiceRate.toFixed(2);
-    persistAgents();
-  });
-
-  testVoiceBtn.addEventListener('click', () => {
-    const agent = getActiveAgent();
-    if (agent.sleeping) wakeAgent(agent);
-    speakText(`${agent.name} voice calibration active.`, agent, true);
-  });
-
-  function cleanTextForSpeech(raw) {
-    return raw
-      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE):[\s\S]*?\]\]/g, '')
-      .replace(/\[\[(FILE|PDF|ZIP):[\s\S]*?\[\[\/\1\]\]/gi, ' File artifact generated. ')
-      .replace(/```[\s\S]*?```/g, ' Code block omitted. ')
-      .replace(/`([^`]+)`/g, '$1')
-      .replace(/[*#_~>\[\]]/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   function stopSpeaking() {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
     state.speechEnergy = 0;
     const active = getActiveAgent();
-    if (active && active.status === 'SPEAKING') {
-      setAgentStatus(active, active.sleeping ? 'SLEEPING' : 'IDLE');
-    }
+    if (active && active.status === 'SPEAKING') setAgentStatus(active, active.sleeping ? 'SLEEPING' : 'IDLE');
   }
 
   function speakText(text, agent, forceSpeak = false) {
@@ -1133,57 +1072,33 @@
       setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
       return;
     }
-
-    const spoken = cleanTextForSpeech(text);
-    if (!spoken) {
-      setAgentStatus(agent, 'IDLE');
-      return;
-    }
+    const spoken = text
+      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE):[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(FILE|PDF|ZIP):[\s\S]*?\[\[\/\1\]\]/gi, ' File generated. ')
+      .replace(/```[\s\S]*?```/g, ' Code block. ')
+      .replace(/[*#_~>\[\]`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!spoken) return;
 
     window.speechSynthesis.cancel();
-    if (availableVoices.length === 0) {
-      availableVoices = window.speechSynthesis.getVoices();
-    }
-
-    const utterance = new SpeechSynthesisUtterance(spoken);
-    const profile = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+    if (availableVoices.length === 0) availableVoices = window.speechSynthesis.getVoices();
+    const u = new SpeechSynthesisUtterance(spoken);
+    const def = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
 
     if (agent.voiceName) {
-      const explicitVoice = availableVoices.find(v => v.name === agent.voiceName);
-      if (explicitVoice) utterance.voice = explicitVoice;
+      const v = availableVoices.find(x => x.name === agent.voiceName);
+      if (v) u.voice = v;
     } else {
-      const enVoices = availableVoices.filter(v => v.lang.startsWith('en'));
-      if (enVoices.length > 0) {
-        const idx = Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype);
-        utterance.voice = enVoices[Math.abs(idx) % enVoices.length];
-      }
+      const en = availableVoices.filter(v => v.lang.startsWith('en'));
+      if (en.length) u.voice = en[Math.abs(Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype)) % en.length];
     }
-
-    utterance.pitch = typeof agent.voicePitch === 'number' ? agent.voicePitch : profile.pitch;
-    utterance.rate = typeof agent.voiceRate === 'number' ? agent.voiceRate : profile.rate;
-
-    utterance.onstart = () => {
-      setAgentStatus(agent, 'SPEAKING');
-      state.speechEnergy = 0.85;
-    };
-
-    utterance.onboundary = (event) => {
-      if (event.name === 'word') {
-        state.speechEnergy = 0.75 + Math.random() * 0.35;
-      }
-    };
-
-    utterance.onend = () => {
-      state.speechEnergy = 0;
-      setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
-    };
-
-    utterance.onerror = () => {
-      state.speechEnergy = 0;
-      setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
-    };
-
-    window.speechSynthesis.speak(utterance);
+    u.pitch = agent.voicePitch ?? def.pitch;
+    u.rate = agent.voiceRate ?? def.rate;
+    u.onstart = () => { setAgentStatus(agent, 'SPEAKING'); state.speechEnergy = 0.85; };
+    u.onboundary = (e) => { if (e.name === 'word') state.speechEnergy = 0.75 + Math.random() * 0.35; };
+    u.onend = u.onerror = () => { state.speechEnergy = 0; setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE'); };
+    window.speechSynthesis.speak(u);
   }
 
   const voiceToggleBtn = document.getElementById('voiceToggleBtn');
@@ -1197,61 +1112,14 @@
   const autoMeshBtn = document.getElementById('autoMeshBtn');
   autoMeshBtn.addEventListener('click', () => {
     state.agentMeshEnabled = !state.agentMeshEnabled;
-    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Auto-Spawn: ON' : '⛓️‍💥 Auto-Spawn: OFF';
+    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Auto-Mesh: ON' : '⛓️‍💥 Auto-Mesh: OFF';
     autoMeshBtn.classList.toggle('active-toggle', state.agentMeshEnabled);
   });
-
   document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
 
   // ==========================================
-  // 4. DYNAMIC GEMINI MODEL DISCOVERY & API
+  // 5. DUAL-PROVIDER ROUTING, BLUEPRINT & STREAMING
   // ==========================================
-  async function fetchAvailableModels() {
-    syncApiKey();
-    if (!state.apiKey) {
-      alert('Please enter your Gemini API key first.');
-      return;
-    }
-    const btn = document.getElementById('fetchModelsBtn');
-    btn.disabled = true;
-    btn.textContent = 'Loading...';
-
-    try {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.apiKey)}`);
-      if (!res.ok) throw new Error(`HTTP ${res.status}: ${await res.text()}`);
-      const data = await res.json();
-
-      const valid = (data.models || [])
-        .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
-        .map(m => m.name.replace('models/', ''))
-        .filter(name => /gemini-(3|4)/i.test(name) && !/(image|tts|live|transcribe|omni)/i.test(name));
-
-      if (valid.length > 0) {
-        valid.sort((a, b) => {
-          const score = (n) => n.includes('flash-lite') ? 1 : n.includes('flash') ? 2 : n.includes('argon') ? 3 : 4;
-          return score(a) - score(b);
-        });
-
-        modelSelect.innerHTML = '';
-        valid.forEach(m => {
-          const opt = document.createElement('option');
-          opt.value = m;
-          opt.textContent = m;
-          modelSelect.appendChild(opt);
-        });
-        state.model = valid[0];
-        modelSelect.value = state.model;
-        addSystemNote(`Loaded ${valid.length} models. Selected ${state.model} for speed & low token cost.`);
-      }
-    } catch (err) {
-      alert(`Failed to retrieve models: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Fetch Models';
-    }
-  }
-  document.getElementById('fetchModelsBtn').addEventListener('click', fetchAvailableModels);
-
   const ARCHETYPE_DEFAULT_COLORS = {
     architect: { p: '#56b4f9', s: '#38f2ff' },
     coder:     { p: '#10b981', s: '#6ee7b7' },
@@ -1260,13 +1128,47 @@
     guardian:  { p: '#ef4444', s: '#fca5a5' }
   };
 
+  function pickArchetypeFromText(txt) {
+    const t = txt.toLowerCase();
+    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api|parser|regex|test)/.test(t)) return 'coder';
+    if (/(data|science|math|research|bio|astro|analy|qa|finan|pdf|report)/.test(t)) return 'analyst';
+    if (/(art|write|design|music|story|creative|ui|ux|3d|brand)/.test(t)) return 'creative';
+    if (/(sec|guard|medic|ops|audit|protect|cyber|defen)/.test(t)) return 'guardian';
+    return 'architect';
+  }
+
+  function resolveDefaultEngine(requestedEngine, archetype) {
+    const hasGemini = Boolean(state.geminiKey);
+    const hasGroq = Boolean(state.groqKey);
+
+    if (requestedEngine && requestedEngine !== 'auto' && requestedEngine.includes(':')) {
+      const [prov, ...rest] = requestedEngine.split(':');
+      const model = rest.join(':');
+      if (prov === 'gemini' && hasGemini) return { provider: 'gemini', model };
+      if (prov === 'groq' && hasGroq) return { provider: 'groq', model };
+    }
+
+    if (hasGroq && !hasGemini) {
+      return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
+    }
+    if (hasGemini && !hasGroq) {
+      return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
+    }
+
+    // Both keys active: favor Gemini by default, selectively route fast coding specialists to Groq
+    if (hasGroq && archetype === 'coder') {
+      return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
+    }
+    return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
+  }
+
   async function generateAgentBlueprint(rolePrompt) {
     const inferredArchetype = pickArchetypeFromText(rolePrompt);
     const defaultPal = ARCHETYPE_DEFAULT_COLORS[inferredArchetype] || ARCHETYPE_DEFAULT_COLORS.architect;
 
-    if (!state.apiKey) {
+    if (!state.geminiKey) {
       return {
-        name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Custom Agent',
+        name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Specialist',
         role: rolePrompt,
         specialty: `Specialized assistant for ${rolePrompt}`,
         archetype: inferredArchetype,
@@ -1282,57 +1184,45 @@ Return ONLY valid JSON with keys:
 - "name": short 2-word unique agent title
 - "role": clean role label
 - "specialty": 6-word summary
-- "archetype": pick the closest match from ["coder", "architect", "analyst", "creative", "guardian"]
-- "primaryColor": sleek distinct ceramic/metallic armor hex color suited to the role (e.g., "#10b981" for coder, "#8b5cf6" for analyst, "#f59e0b" for creative, "#ef4444" for guardian, "#56b4f9" for architect)
-- "secondaryColor": high-contrast luminous visor & circuit glow hex color (e.g., "#6ee7b7", "#f472b6", "#fde047", "#38f2ff")
+- "archetype": closest match from ["coder", "architect", "analyst", "creative", "guardian"]
+- "primaryColor": armor hex color
+- "secondaryColor": visor glow hex color
 - "symbolCount": integer 4 to 6
-- "systemPrompt": concise 2-sentence system instruction enforcing domain expertise and actionable file/system generation.`;
+- "systemPrompt": concise 2-sentence system instruction.`;
 
-    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.geminiModels[0]}:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         contents: [{ parts: [{ text: schemaPrompt }] }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.4,
-          maxOutputTokens: 250
-        }
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.4, maxOutputTokens: 250 }
       })
     });
 
     if (!res.ok) throw new Error(`Blueprint API error (${res.status})`);
     const data = await res.json();
-    if (data.usageMetadata?.totalTokenCount) {
-      state.totalTokens += data.usageMetadata.totalTokenCount;
-    }
-    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    return JSON.parse(raw);
+    if (data.usageMetadata?.totalTokenCount) state.totalTokens += data.usageMetadata.totalTokenCount;
+    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
   }
 
-  function pickArchetypeFromText(txt) {
-    const t = txt.toLowerCase();
-    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api)/.test(t)) return 'coder';
-    if (/(data|science|math|research|bio|astro|analy|qa|test|finan|pdf|report)/.test(t)) return 'analyst';
-    if (/(art|write|design|music|story|creative|ui|ux|3d|brand)/.test(t)) return 'creative';
-    if (/(sec|guard|medic|ops|audit|protect|cyber|defen)/.test(t)) return 'guardian';
-    return 'architect';
-  }
-
-  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true } = {}) {
+  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true, engineOverride = 'auto' } = {}) {
     const bp = await generateAgentBlueprint(roleText);
     const archetype = ['coder', 'architect', 'analyst', 'creative', 'guardian'].includes(bp.archetype)
       ? bp.archetype
       : pickArchetypeFromText(roleText);
     const defaultPal = ARCHETYPE_DEFAULT_COLORS[archetype];
     const voiceDef = ARCHETYPE_VOICE_PROFILES[archetype] || ARCHETYPE_VOICE_PROFILES.architect;
-    const greeting = `${bp.name} online and linked to the sandboxed agent mesh. Ready for ${bp.role} tasks and file builds.`;
+    const engine = resolveDefaultEngine(engineOverride, archetype);
+
+    const greeting = `${bp.name} online [${engine.provider.toUpperCase()}: ${engine.model}]. Ready for ${bp.role} tasks.`;
     const newAgent = {
       id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
       name: bp.name || 'Specialist',
       role: bp.role || roleText,
       specialty: bp.specialty || roleText,
       archetype,
+      provider: engine.provider,
+      model: engine.model,
       primaryColor: bp.primaryColor || defaultPal.p,
       secondaryColor: bp.secondaryColor || defaultPal.s,
       symbolCount: bp.symbolCount || 4,
@@ -1342,7 +1232,7 @@ Return ONLY valid JSON with keys:
       sleeping: false,
       status: 'IDLE',
       systemPrompt: bp.systemPrompt || `You are a ${roleText}.`,
-      history: [{ role: 'model', text: greeting }]
+      history: [{ role: 'model', text: greeting, confirmedModel: `${engine.provider}:${engine.model}` }]
     };
 
     state.agents.push(newAgent);
@@ -1361,91 +1251,142 @@ Return ONLY valid JSON with keys:
   function buildRosterSystemInstruction(agent) {
     const peers = state.agents.filter(a => a.id !== agent.id);
     const sandboxStatus = state.sandboxHandle
-      ? `MOUNTED ("${state.sandboxHandle.name}" — all created files are written directly inside this sandbox folder)`
-      : `BROWSER DOWNLOAD MODE (no local folder mounted yet — all created files, PDFs, and ZIPs are automatically packaged and downloaded to the user's device)`;
+      ? `MOUNTED ("${state.sandboxHandle.name}")`
+      : `BROWSER DOWNLOAD MODE`;
 
     let meshInstructions = `
 
-[SANDBOXED FILE, PDF & SYSTEM EXECUTION CAPABILITIES]
-Sandbox Status: ${sandboxStatus}
-You are NOT restricted to plain text. Whenever the user asks you to create a file, build a multi-file system/app, or generate a PDF report, emit these exact action blocks (the runtime executes them automatically):
-
-1. Single file (.html, .js, .py, .css, .sql, .json, .csv, .md):
-[[FILE: path/to/filename.ext]]
-...complete file contents...
-[[/FILE]]
-
-2. Formatted PDF document:
-[[PDF: report_name.pdf]]
-...clean structured report text...
-[[/PDF]]
-
-3. Multi-file system / full codebase packaged as a ZIP (and unpacked into the mounted sandbox if mounted):
-[[ZIP: project_name.zip]]
-=== index.html ===
-...contents...
-=== app.js ===
-...contents...
-[[/ZIP]]
-
-4. Read an existing file from the mounted sandbox folder:
-[[READ_FILE: path/to/filename.ext]]`;
+[SANDBOXED FILE, PDF & SYSTEM EXECUTION]
+Sandbox: ${sandboxStatus}
+To output real files, emit:
+- [[FILE: path/filename.ext]] ...contents... [[/FILE]]
+- [[PDF: report.pdf]] ...clean report text... [[/PDF]]
+- [[ZIP: project.zip]] === index.html === ...contents... [[/ZIP]]
+- [[READ_FILE: path/filename.ext]]`;
 
     if (state.agentMeshEnabled) {
       const peerList = peers.length > 0
-        ? peers.map(p => `- "${p.name}" (${p.role}: ${p.specialty})`).join('\n')
-        : '(None yet — you can dynamically spawn new agents!)';
+        ? peers.map(p => `- "${p.name}" (${p.role} on ${p.provider}:${p.model})`).join('\n')
+        : '(None yet)';
+
+      const geminiList = state.geminiKey ? state.geminiModels.slice(0, 3).map(m => `gemini:${m}`).join(', ') : 'unavailable';
+      const groqList = state.groqKey ? state.groqModels.slice(0, 3).map(m => `groq:${m}`).join(', ') : 'unavailable';
 
       meshInstructions += `
 
-[AUTONOMOUS AGENT MESH & DYNAMIC SPAWNING]
+[AUTONOMOUS MULTI-PROVIDER ROUTING (GEMINI vs GROQ)]
+Active engines:
+- Google Gemini: ${geminiList}
+- Groq LPU: ${groqList}
+
 Existing peer agents:
 ${peerList}
 
-- Ask an existing peer for input/review:
-[[DELEGATE: ExactPeerName | concise task or question]]
+Routing policy when spawning a new specialist:
+- Prefer Google Gemini by default for architecture, multi-file systems, PDFs, deep reasoning, and creative/UI design.
+- Choose Groq LPU when both keys are available and the sub-task is pure boilerplate code, regex/SQL/JSON transformation, unit tests, or high-speed algorithmic parsing where LPU latency is more efficient.
+- If only one provider is available, always use that provider.
 
-- Dynamically spawn a new specialist agent and assign them a sub-task:
-[[SPAWN: New Role Title | concise task or question]]`;
+1. Delegate to an existing peer:
+[[DELEGATE: ExactPeerName | concise task]]
+
+2. Spawn a new specialist with your chosen engine and a 4-word reason:
+[[SPAWN: Role Title | provider:model | short reason | concise task]]`;
     }
 
     return `${agent.systemPrompt} Be direct, structured, and produce complete working artifacts when requested.${meshInstructions}`;
   }
 
   async function streamAgentReply(agent, onChunk) {
-    if (!state.apiKey) {
-      throw new Error('Missing API key. Enter your Gemini API key in the top bar.');
-    }
-
+    const systemText = buildRosterSystemInstruction(agent);
     const trimmedHistory = agent.history
       .filter(m => m.role === 'user' || m.role === 'model')
-      .slice(-MAX_HISTORY_TURNS)
-      .map(msg => ({
-        role: msg.role,
-        parts: [{ text: msg.text }]
-      }));
+      .slice(-MAX_HISTORY_TURNS);
 
-    const payload = {
-      systemInstruction: {
-        parts: [{ text: buildRosterSystemInstruction(agent) }]
-      },
-      contents: trimmedHistory,
-      generationConfig: {
-        temperature: 0.5,
-        maxOutputTokens: 8192
+    if (agent.provider === 'groq') {
+      if (!state.groqKey) {
+        throw new Error('Missing Groq API key. Enter your Groq key (gsk_...) in the top bar or switch this agent to Gemini.');
       }
-    };
 
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${state.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.apiKey)}`;
+      const messages = [
+        { role: 'system', content: systemText },
+        ...trimmedHistory.map(m => ({
+          role: m.role === 'model' ? 'assistant' : 'user',
+          content: m.text
+        }))
+      ];
+
+      const res = await fetch(`${GROQ_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${state.groqKey}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          model: agent.model,
+          messages,
+          temperature: 0.5,
+          stream: true
+        })
+      });
+
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(`Groq Error ${res.status}: ${errData.error?.message || res.statusText}`);
+      }
+
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      let fullText = '';
+      let confirmedModel = agent.model;
+
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n');
+        buffer = lines.pop() || '';
+
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const payloadStr = line.slice(6).trim();
+          if (!payloadStr || payloadStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payloadStr);
+            if (parsed.model) confirmedModel = parsed.model;
+            const delta = parsed.choices?.[0]?.delta?.content || '';
+            if (delta) {
+              fullText += delta;
+              onChunk(delta, fullText);
+            }
+            const usage = parsed.x_groq?.usage || parsed.usage;
+            if (usage?.total_tokens) {
+              state.totalTokens += usage.total_tokens;
+            }
+          } catch (_) {}
+        }
+      }
+      return { fullText, confirmedModel: `groq:${confirmedModel}` };
+    }
+
+    if (!state.geminiKey) {
+      throw new Error('Missing Gemini API key. Enter your Gemini key in the top bar or switch this agent to Groq.');
+    }
+
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${agent.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.geminiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: trimmedHistory.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
+        generationConfig: { temperature: 0.5, maxOutputTokens: 8192 }
+      })
     });
 
     if (!res.ok) {
-      const errText = await res.text();
-      throw new Error(`API Error ${res.status}: ${errText}`);
+      throw new Error(`Gemini Error ${res.status}: ${await res.text()}`);
     }
 
     const reader = res.body.getReader();
@@ -1457,7 +1398,6 @@ ${peerList}
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
 
@@ -1472,13 +1412,13 @@ ${peerList}
             fullText += chunk;
             onChunk(chunk, fullText);
           }
-          if (parsed.usageMetadata) {
-            state.totalTokens += (parsed.usageMetadata.candidatesTokenCount || 0) + (parsed.usageMetadata.promptTokenCount || 0);
+          if (parsed.usageMetadata?.totalTokenCount) {
+            state.totalTokens += parsed.usageMetadata.totalTokenCount;
           }
         } catch (_) {}
       }
     }
-    return fullText;
+    return { fullText, confirmedModel: `gemini:${agent.model}` };
   }
 
   function findAgentByQuery(nameQuery) {
@@ -1492,7 +1432,7 @@ ${peerList}
   }
 
   // ==========================================
-  // 5. ROLE-CUSTOMIZED CYBERNETIC 3D RIGS + CIRCUIT SHADERS
+  // 6. ROLE-CUSTOMIZED CYBERNETIC 3D STAGE
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
@@ -1518,18 +1458,13 @@ ${peerList}
   keyLight.position.set(3.5, 6, 5);
   scene.add(keyLight);
 
-  const fillLight = new THREE.DirectionalLight(0x93c5fd, 0.9);
-  fillLight.position.set(-4, 2, 3);
-  scene.add(fillLight);
-
   const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 16);
   rimLight.position.set(0, 2.2, -2.5);
   scene.add(rimLight);
 
   const floorGroup = new THREE.Group();
   floorGroup.position.y = -1.65;
-  const grid = new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528);
-  floorGroup.add(grid);
+  floorGroup.add(new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528));
   scene.add(floorGroup);
 
   const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -1537,322 +1472,127 @@ ${peerList}
   const linkLine = new THREE.Line(linkGeo, linkMat);
   scene.add(linkLine);
 
-  const pulseOrbGeo = new THREE.SphereGeometry(0.11, 14, 14);
-  const pulseOrbMat = new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.0 });
-  const pulseOrb = new THREE.Mesh(pulseOrbGeo, pulseOrbMat);
+  const pulseOrb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 14, 14),
+    new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.0 })
+  );
   scene.add(pulseOrb);
 
   function triggerRelayVisual(fromId, toId, durationMs = 2600) {
-    state.activeRelayBeam = {
-      fromId,
-      toId,
-      startTime: performance.now(),
-      expiresAt: performance.now() + durationMs
-    };
+    state.activeRelayBeam = { fromId, toId, startTime: performance.now(), expiresAt: performance.now() + durationMs };
   }
 
-  // Role-tailored circuit texture overlay
   function createCircuitOverlayTexture(glowHex, archetype = 'architect') {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
     const ctx = canvas.getContext('2d');
-
-    ctx.clearRect(0, 0, 512, 512);
     ctx.strokeStyle = glowHex;
     ctx.fillStyle = glowHex;
     ctx.shadowColor = glowHex;
     ctx.shadowBlur = 10;
 
     if (archetype === 'coder') {
-      // Dense orthogonal data-bus lines & binary nodes
       ctx.lineWidth = 2.0;
       for (let i = 0; i < 34; i++) {
-        let x = (i * 29) % 512;
-        let y = 512;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
+        let x = (i * 29) % 512, y = 512;
+        ctx.beginPath(); ctx.moveTo(x, y);
         for (let seg = 0; seg < 6; seg++) {
-          y -= 38 + ((i * 13 + seg * 23) % 45);
-          ctx.lineTo(x, y);
-          x = (x + (seg % 2 === 0 ? 24 : -24) + 512) % 512;
-          ctx.lineTo(x, y);
+          y -= 38 + ((i * 13 + seg * 23) % 45); ctx.lineTo(x, y);
+          x = (x + (seg % 2 === 0 ? 24 : -24) + 512) % 512; ctx.lineTo(x, y);
         }
-        ctx.stroke();
-        ctx.fillRect(x - 3, y - 3, 6, 6);
+        ctx.stroke(); ctx.fillRect(x - 3, y - 3, 6, 6);
       }
     } else if (archetype === 'analyst') {
-      // Orbital rings, latitude grids & telemetry sine waves
       ctx.lineWidth = 1.8;
-      for (let r = 40; r <= 220; r += 36) {
-        ctx.beginPath();
-        ctx.arc(256, 256, r, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      ctx.beginPath();
-      for (let x = 0; x <= 512; x += 8) {
-        const y = 256 + Math.sin(x * 0.05) * 48;
-        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
-      }
-      ctx.stroke();
+      for (let r = 40; r <= 220; r += 36) { ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke(); }
     } else if (archetype === 'creative') {
-      // Flowing Bezier harmonic ribbons & starburst nodes
       ctx.lineWidth = 2.4;
       for (let i = 0; i < 16; i++) {
-        const offset = i * 32;
-        ctx.beginPath();
-        ctx.moveTo(0, offset);
-        ctx.bezierCurveTo(170, (offset + 140) % 512, 340, (offset - 120 + 512) % 512, 512, offset);
+        const o = i * 32;
+        ctx.beginPath(); ctx.moveTo(0, o);
+        ctx.bezierCurveTo(170, (o + 140) % 512, 340, (o - 120 + 512) % 512, 512, o);
         ctx.stroke();
       }
     } else if (archetype === 'guardian') {
-      // Armored interlocking hexagonal lattice
       ctx.lineWidth = 2.2;
-      const hexR = 28;
-      const dx = hexR * 1.5;
-      const dy = hexR * Math.sqrt(3);
+      const hexR = 28, dx = hexR * 1.5, dy = hexR * Math.sqrt(3);
       for (let gx = 0; gx < 540; gx += dx) {
         for (let gy = 0; gy < 540; gy += dy) {
           const cy = gy + (Math.round(gx / dx) % 2) * (dy / 2);
           ctx.beginPath();
           for (let k = 0; k < 6; k++) {
             const a = (k / 6) * Math.PI * 2;
-            const px = gx + Math.cos(a) * (hexR - 3);
-            const py = cy + Math.sin(a) * (hexR - 3);
+            const px = gx + Math.cos(a) * (hexR - 3), py = cy + Math.sin(a) * (hexR - 3);
             k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
           }
-          ctx.closePath();
-          ctx.stroke();
+          ctx.closePath(); ctx.stroke();
         }
       }
     } else {
-      // Architect: diagonal 45-degree structural PCB traces & compass rings
       ctx.lineWidth = 2.2;
       for (let i = 0; i < 28; i++) {
-        let x = (i * 37) % 512;
-        let y = 512;
-        ctx.beginPath();
-        ctx.moveTo(x, y);
+        let x = (i * 37) % 512, y = 512;
+        ctx.beginPath(); ctx.moveTo(x, y);
         for (let seg = 0; seg < 5; seg++) {
-          y -= 45 + ((i * 19 + seg * 31) % 65);
-          ctx.lineTo(x, y);
-          const shift = ((i + seg) % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 10);
-          x = (x + shift + 512) % 512;
-          y -= 18;
-          ctx.lineTo(x, y);
+          y -= 45 + ((i * 19 + seg * 31) % 65); ctx.lineTo(x, y);
+          x = (x + ((i + seg) % 2 === 0 ? 1 : -1) * 24 + 512) % 512; y -= 18; ctx.lineTo(x, y);
         }
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
       }
     }
-
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     return tex;
   }
 
-  function createRoleSymbolCardTexture(archetype, symbolIndex, primaryHex, glowHex) {
+  function createRoleSymbolCardTexture(archetype, symbolIndex, glowHex) {
     const canvas = document.createElement('canvas');
     canvas.width = 256;
     canvas.height = 256;
     const ctx = canvas.getContext('2d');
-
     ctx.fillStyle = 'rgba(10, 18, 34, 0.78)';
-    roundRect(ctx, 18, 18, 220, 220, 34);
-    ctx.fill();
-
-    ctx.strokeStyle = '#fde68a';
-    ctx.shadowColor = glowHex;
-    ctx.shadowBlur = 18;
-    ctx.lineWidth = 6;
-    roundRect(ctx, 18, 18, 220, 220, 34);
-    ctx.stroke();
-
-    ctx.strokeStyle = glowHex;
-    ctx.lineWidth = 2.5;
-    roundRect(ctx, 28, 28, 200, 200, 26);
-    ctx.stroke();
+    ctx.beginPath(); ctx.roundRect(18, 18, 220, 220, 34); ctx.fill();
+    ctx.strokeStyle = glowHex; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(22, 22, 212, 212, 30); ctx.stroke();
 
     ctx.save();
     ctx.translate(128, 128);
-    ctx.strokeStyle = '#ffffff';
-    ctx.fillStyle = '#ffffff';
-    ctx.shadowColor = glowHex;
-    ctx.shadowBlur = 14;
-    ctx.lineWidth = 7;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    const variant = symbolIndex % 4;
+    ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    const v = symbolIndex % 3;
     if (archetype === 'coder') {
-      if (variant === 0) {
-        ctx.beginPath();
-        ctx.moveTo(-26, -24); ctx.lineTo(-52, 0); ctx.lineTo(-26, 24);
-        ctx.moveTo(26, -24); ctx.lineTo(52, 0); ctx.lineTo(26, 24);
-        ctx.moveTo(10, -30); ctx.lineTo(-10, 30);
-        ctx.stroke();
-      } else if (variant === 1) {
-        roundRect(ctx, -48, -36, 96, 72, 10); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-48, -14); ctx.lineTo(48, -14); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-28, 4); ctx.lineTo(-14, 14); ctx.lineTo(-28, 24); ctx.stroke();
-      } else if (variant === 2) {
-        ctx.strokeRect(-30, -30, 60, 60);
-        ctx.fillRect(-14, -14, 28, 28);
-        for (let p = -18; p <= 18; p += 18) {
-          ctx.beginPath();
-          ctx.moveTo(p, -30); ctx.lineTo(p, -46);
-          ctx.moveTo(p, 30); ctx.lineTo(p, 46);
-          ctx.moveTo(-30, p); ctx.lineTo(-46, p);
-          ctx.moveTo(30, p); ctx.lineTo(46, p);
-          ctx.stroke();
-        }
-      } else {
-        ctx.beginPath(); ctx.arc(-22, -26, 10, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(-22, 26, 10, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(24, 0, 10, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(-22, -16); ctx.lineTo(-22, 16); ctx.moveTo(-22, 0); ctx.lineTo(14, 0); ctx.stroke();
-      }
-    } else if (archetype === 'analyst') {
-      if (variant === 0) {
-        ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
-        ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(0, 0, 52, 20, -Math.PI / 4, 0, Math.PI * 2); ctx.stroke();
-      } else if (variant === 1) {
-        ctx.fillRect(-40, 6, 18, 34);
-        ctx.fillRect(-9, -18, 18, 58);
-        ctx.fillRect(22, -38, 18, 78);
-      } else if (variant === 2) {
-        ctx.beginPath(); ctx.arc(0, 0, 44, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 7, 0, Math.PI * 2); ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.moveTo(-50, 0); ctx.lineTo(-24, 0); ctx.lineTo(-10, -34); ctx.lineTo(10, 34); ctx.lineTo(24, 0); ctx.lineTo(50, 0);
-        ctx.stroke();
-      }
+      if (v === 0) { ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(-50, 0); ctx.lineTo(-26, 24); ctx.moveTo(26, -24); ctx.lineTo(50, 0); ctx.lineTo(26, 24); ctx.stroke(); }
+      else if (v === 1) { ctx.strokeRect(-32, -32, 64, 64); ctx.fillRect(-14, -14, 28, 28); }
+      else { ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.stroke(); }
     } else if (archetype === 'guardian') {
-      if (variant === 0) {
-        ctx.beginPath();
-        ctx.moveTo(0, -46); ctx.lineTo(40, -28); ctx.lineTo(34, 14); ctx.quadraticCurveTo(0, 46, 0, 48);
-        ctx.quadraticCurveTo(0, 46, -34, 14); ctx.lineTo(-40, -28); ctx.closePath();
-        ctx.stroke();
-      } else if (variant === 1) {
-        roundRect(ctx, -32, -6, 64, 48, 8); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, -6, 20, Math.PI, 0); ctx.stroke();
-      } else if (variant === 2) {
-        ctx.beginPath(); ctx.moveTo(-48, 0); ctx.quadraticCurveTo(0, -36, 48, 0); ctx.quadraticCurveTo(0, 36, -48, 0); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 14, 0, Math.PI * 2); ctx.fill();
-      } else {
-        ctx.beginPath();
-        for (let k = 0; k < 6; k++) {
-          const a = (k / 6) * Math.PI * 2 - Math.PI / 2;
-          const px = Math.cos(a) * 44, py = Math.sin(a) * 44;
-          k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-        }
-        ctx.closePath(); ctx.stroke();
-      }
-    } else if (archetype === 'creative') {
-      if (variant === 0) {
-        ctx.beginPath();
-        ctx.moveTo(0, -48); ctx.quadraticCurveTo(0, 0, 48, 0);
-        ctx.quadraticCurveTo(0, 0, 0, 48); ctx.quadraticCurveTo(0, 0, -48, 0);
-        ctx.quadraticCurveTo(0, 0, 0, -48); ctx.fill();
-      } else if (variant === 1) {
-        ctx.beginPath(); ctx.arc(0, 0, 42, 0, Math.PI * 1.5); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 22, Math.PI * 0.5, Math.PI * 2); ctx.stroke();
-      } else if (variant === 2) {
-        ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(28, 12); ctx.lineTo(0, 42); ctx.lineTo(-28, 12); ctx.closePath(); ctx.stroke();
-      } else {
-        ctx.strokeRect(-28, -28, 56, 56);
-        ctx.rotate(Math.PI / 4);
-        ctx.strokeRect(-28, -28, 56, 56);
-      }
+      ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(38, -24); ctx.lineTo(32, 16); ctx.lineTo(0, 44); ctx.lineTo(-32, 16); ctx.lineTo(-38, -24); ctx.closePath(); ctx.stroke();
+    } else if (archetype === 'analyst') {
+      ctx.fillRect(-38, 4, 16, 36); ctx.fillRect(-8, -18, 16, 58); ctx.fillRect(22, -38, 16, 78);
     } else {
-      if (variant === 0) {
-        ctx.beginPath(); ctx.arc(0, -32, 13, 0, Math.PI * 2); ctx.fill();
-        roundRect(ctx, -22, -12, 44, 52, 12); ctx.fill();
-      } else if (variant === 1) {
-        ctx.beginPath();
-        ctx.moveTo(0, -44); ctx.lineTo(38, -22); ctx.lineTo(38, 22); ctx.lineTo(0, 44); ctx.lineTo(-38, 22); ctx.lineTo(-38, -22); ctx.closePath();
-        ctx.moveTo(0, -44); ctx.lineTo(0, 0); ctx.lineTo(38, -22);
-        ctx.moveTo(0, 0); ctx.lineTo(-38, -22);
-        ctx.stroke();
-      } else if (variant === 2) {
-        ctx.beginPath(); ctx.arc(0, 0, 42, -Math.PI * 0.7, Math.PI * 0.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 24, Math.PI * 0.3, Math.PI * 1.7); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 0, 8, 0, Math.PI * 2); ctx.fill();
-      } else {
-        ctx.beginPath(); ctx.arc(0, -16, 18, 0, Math.PI * 2); ctx.stroke();
-        ctx.beginPath(); ctx.arc(0, 32, 32, Math.PI, 0); ctx.stroke();
-      }
+      ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
-
     const tex = new THREE.CanvasTexture(canvas);
     tex.colorSpace = THREE.SRGBColorSpace;
     return tex;
-  }
-
-  function roundRect(ctx, x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
   }
 
   function buildSculptedHeadGeometry(archetype = 'architect') {
     const geo = new THREE.SphereGeometry(0.42, 48, 48);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
-
-    // Subtle cranial & jawline silhouette differences per role
-    const widthScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
-    const heightScale = archetype === 'creative' ? 1.32 : archetype === 'guardian' ? 1.20 : 1.26;
-    const jawTaper = archetype === 'guardian' ? 0.24 : archetype === 'creative' ? 0.42 : 0.36;
-
+    const wScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
+    const hScale = archetype === 'creative' ? 1.32 : archetype === 'guardian' ? 1.20 : 1.26;
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.y *= heightScale;
-      v.x *= widthScale;
-      v.z *= 0.94;
-
+      v.y *= hScale; v.x *= wScale; v.z *= 0.94;
       if (v.y < 0) {
         const jawT = Math.min(1, Math.abs(v.y) / 0.53);
-        v.x *= (1.0 - jawT * jawTaper);
-        if (v.z > 0) {
-          v.z *= (1.0 - jawT * 0.14);
-        } else {
-          v.z *= (1.0 - jawT * 0.42);
-        }
+        v.x *= (1.0 - jawT * 0.34);
+        v.z *= (1.0 - jawT * (v.z > 0 ? 0.14 : 0.42));
       }
-
-      if (v.z > 0.22) {
-        if (v.y > 0.06 && v.y < 0.16 && Math.abs(v.x) < 0.24) {
-          v.z += 0.022 * Math.cos((v.x / 0.24) * Math.PI * 0.5);
-        }
-        const eyeDistL = Math.hypot((v.x + 0.135) * 1.2, (v.y - 0.02) * 2.1);
-        const eyeDistR = Math.hypot((v.x - 0.135) * 1.2, (v.y - 0.02) * 2.1);
-        if (eyeDistL < 0.14) v.z -= (0.14 - eyeDistL) * 0.26;
-        if (eyeDistR < 0.14) v.z -= (0.14 - eyeDistR) * 0.26;
-
-        if (Math.abs(v.x) < 0.065 && v.y < 0.06 && v.y > -0.17) {
-          const noseProfile = Math.sin(((0.06 - v.y) / 0.23) * Math.PI);
-          const widthFalloff = Math.cos((v.x / 0.065) * Math.PI * 0.5);
-          v.z += 0.058 * noseProfile * widthFalloff;
-        }
-
-        if (Math.abs(v.x) < 0.11 && v.y < -0.21 && v.y > -0.30) {
-          const lipWave = Math.sin(((v.y + 0.30) / 0.09) * Math.PI);
-          v.z += 0.022 * lipWave * Math.cos((v.x / 0.11) * Math.PI * 0.5);
-        }
-      }
-
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     geo.computeVertexNormals();
@@ -1860,29 +1600,15 @@ ${peerList}
   }
 
   function buildSculptedChestArmorGeometry(archetype = 'architect') {
-    const topRadius = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
-    const botRadius = archetype === 'guardian' ? 0.49 : 0.43;
-    const geo = new THREE.CylinderGeometry(topRadius, botRadius, 0.92, 48, 24, false);
+    const topR = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
+    const geo = new THREE.CylinderGeometry(topR, 0.44, 0.92, 48, 24, false);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
-
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.z *= archetype === 'guardian' ? 0.68 : 0.62;
-
+      v.z *= 0.64;
       const normY = (v.y + 0.46) / 0.92;
-      const shoulderFlare = 0.85 + Math.sin(normY * Math.PI * 0.72) * (archetype === 'guardian' ? 0.44 : 0.36);
-      v.x *= shoulderFlare;
-
-      if (v.z > 0 && normY > 0.25 && normY < 0.92) {
-        const pecBulge = Math.sin(((normY - 0.25) / 0.67) * Math.PI) * 0.08;
-        v.z += pecBulge * Math.cos(Math.min(1, Math.abs(v.x) / 0.65) * Math.PI * 0.5);
-      }
-
-      if (normY > 0.88 && Math.abs(v.x) < 0.25 && v.z > 0) {
-        v.y -= 0.07 * Math.cos((v.x / 0.25) * Math.PI * 0.5);
-      }
-
+      v.x *= 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.38;
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     geo.computeVertexNormals();
@@ -1891,15 +1617,6 @@ ${peerList}
 
   const headGeoCache = new Map();
   const chestGeoCache = new Map();
-  function getHeadGeo(archetype) {
-    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
-    return headGeoCache.get(archetype);
-  }
-  function getChestGeo(archetype) {
-    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
-    return chestGeoCache.get(archetype);
-  }
-
   const agentRigs = new Map();
   const stageGroup = new THREE.Group();
   scene.add(stageGroup);
@@ -1914,47 +1631,21 @@ ${peerList}
     const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff', archetype);
 
     const armorMat = new THREE.MeshPhysicalMaterial({
-      color: pColor,
-      metalness: archetype === 'guardian' ? 0.45 : archetype === 'creative' ? 0.14 : 0.24,
-      roughness: archetype === 'creative' ? 0.12 : 0.20,
-      clearcoat: 1.0,
-      clearcoatRoughness: 0.12,
-      reflectivity: 0.92
+      color: pColor, metalness: 0.28, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12
     });
-
-    const darkFrameMat = new THREE.MeshStandardMaterial({
-      color: 0x0f172a,
-      metalness: 0.82,
-      roughness: 0.28
-    });
-
+    const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.28 });
     const circuitMat = new THREE.MeshBasicMaterial({
-      map: circuitTex,
-      transparent: true,
-      opacity: agent.sleeping ? 0.15 : 0.78,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false
+      map: circuitTex, transparent: true, opacity: agent.sleeping ? 0.15 : 0.78, blending: THREE.AdditiveBlending, depthWrite: false
     });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
+    const visorGlassMat = new THREE.MeshPhysicalMaterial({ color: sColor, transparent: true, opacity: 0.34, roughness: 0.1 });
 
-    const eyeGlowMat = new THREE.MeshBasicMaterial({
-      color: sColor
-    });
-
-    const visorGlassMat = new THREE.MeshPhysicalMaterial({
-      color: sColor,
-      transparent: true,
-      opacity: 0.34,
-      roughness: 0.1,
-      metalness: 0.1,
-      transmission: 0.4
-    });
-
-    // 1. HUMANOID HEAD + ARCHETYPE HEADGEAR
     const headPivot = new THREE.Group();
     headPivot.position.set(0, 0.78, 0.04);
     headPivot.userData = { agentId: agent.id };
 
-    const headGeo = getHeadGeo(archetype);
+    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
+    const headGeo = headGeoCache.get(archetype);
     const headMesh = new THREE.Mesh(headGeo, armorMat);
     headMesh.userData = { agentId: agent.id };
     headPivot.add(headMesh);
@@ -1963,83 +1654,39 @@ ${peerList}
     headCircuit.scale.setScalar(1.006);
     headPivot.add(headCircuit);
 
-    const earGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.07, 24);
-    earGeo.rotateZ(Math.PI / 2);
-    const leftEar = new THREE.Mesh(earGeo, darkFrameMat);
-    leftEar.position.set(-0.36, 0.02, -0.02);
-    const rightEar = new THREE.Mesh(earGeo, darkFrameMat);
-    rightEar.position.set(0.36, 0.02, -0.02);
-
-    const earRingGeo = new THREE.TorusGeometry(0.085, 0.012, 10, 24);
-    earRingGeo.rotateY(Math.PI / 2);
-    const leftEarRing = new THREE.Mesh(earRingGeo, eyeGlowMat);
-    leftEarRing.position.set(-0.396, 0.02, -0.02);
-    const rightEarRing = new THREE.Mesh(earRingGeo, eyeGlowMat);
-    rightEarRing.position.set(0.396, 0.02, -0.02);
-    headPivot.add(leftEar, rightEar, leftEarRing, rightEarRing);
-
     const eyeGeo = new THREE.SphereGeometry(0.046, 16, 16);
     eyeGeo.scale(1.45, 0.55, 0.65);
     const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
-    leftEye.position.set(-0.125, 0.03, 0.345);
-    leftEye.rotation.y = -0.18;
+    leftEye.position.set(-0.125, 0.03, 0.355);
     const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
-    rightEye.position.set(0.125, 0.03, 0.345);
-    rightEye.rotation.y = 0.18;
+    rightEye.position.set(0.125, 0.03, 0.355);
     headPivot.add(leftEye, rightEye);
 
     let headAccessory = null;
-
     if (archetype === 'coder') {
-      // Sleek curved AR code-visor + dual dorsal data antennas
-      const visorGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.11, 32, 1, true, -0.68, 1.36);
-      const visor = new THREE.Mesh(visorGeo, visorGlassMat);
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.11, 32, 1, true, -0.68, 1.36), visorGlassMat);
       visor.position.set(0, 0.03, 0.03);
       headPivot.add(visor);
-
       for (const side of [-1, 1]) {
-        const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 10), darkFrameMat);
-        antBase.position.set(side * 0.38, 0.24, -0.06);
-        antBase.rotation.z = -side * 0.14;
-        const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeGlowMat);
-        antTip.position.set(side * 0.405, 0.41, -0.06);
-        headPivot.add(antBase, antTip);
+        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 10), darkFrameMat);
+        ant.position.set(side * 0.38, 0.24, -0.06);
+        headPivot.add(ant);
       }
     } else if (archetype === 'analyst') {
-      // Precision optic scanner monocle over right eye + orbiting gyroscopic telemetry ring
-      const monocle = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.014, 12, 24), eyeGlowMat);
-      monocle.position.set(0.128, 0.03, 0.372);
-      monocle.rotation.y = 0.18;
-      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.072, 24), visorGlassMat);
-      lens.position.set(0.128, 0.03, 0.374);
-      lens.rotation.y = 0.18;
-
       const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 48), eyeGlowMat);
       gyroRing.position.set(0, 0.16, 0);
       gyroRing.rotation.x = Math.PI * 0.42;
-      gyroRing.rotation.y = 0.25;
       headAccessory = gyroRing;
-      headPivot.add(monocle, lens, gyroRing);
+      headPivot.add(gyroRing);
     } else if (archetype === 'creative') {
-      // Swept aerodynamic crest fin + dual floating harmonic prisms
-      const crestGeo = new THREE.BoxGeometry(0.045, 0.26, 0.56);
-      const crest = new THREE.Mesh(crestGeo, armorMat);
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.56), armorMat);
       crest.position.set(0, 0.50, -0.04);
-      crest.rotation.x = -0.22;
-      const crestEdge = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.03, 0.58), eyeGlowMat);
-      crestEdge.position.set(0, 0.62, -0.06);
-      crestEdge.rotation.x = -0.22;
-      headPivot.add(crest, crestEdge);
+      headPivot.add(crest);
     } else if (archetype === 'guardian') {
-      // Heavy angular tactical brow shield + reinforced chin guard
-      const browGeo = new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7);
-      const brow = new THREE.Mesh(browGeo, darkFrameMat);
+      const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7), darkFrameMat);
       brow.position.set(0, 0.095, 0.04);
-      const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), darkFrameMat);
-      chinGuard.position.set(0, -0.44, 0.24);
-      headPivot.add(brow, chinGuard);
+      headPivot.add(brow);
     } else {
-      // Architect: Floating luminous crown halo above head
       const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 12, 48), eyeGlowMat);
       halo.rotation.x = Math.PI / 2;
       halo.position.set(0, 0.62, -0.02);
@@ -2050,38 +1697,20 @@ ${peerList}
     const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 12);
     mouthGeo.rotateZ(Math.PI / 2);
     const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
-    mouthMesh.position.set(0, -0.245, 0.345);
+    mouthMesh.position.set(0, -0.245, 0.355);
     headPivot.add(mouthMesh);
-
     group.add(headPivot);
 
-    // 2. MECHANICAL NECK
-    const neckGroup = new THREE.Group();
-    neckGroup.position.set(0, 0.18, -0.02);
     const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 20), darkFrameMat);
-    neckGroup.add(neckCore);
+    neckCore.position.set(0, 0.18, -0.02);
+    group.add(neckCore);
 
-    const throatNode = new THREE.Mesh(new THREE.SphereGeometry(0.038, 12, 12), eyeGlowMat);
-    throatNode.position.set(0, -0.04, 0.14);
-    neckGroup.add(throatNode);
-
-    for (const side of [-1, 1]) {
-      const cableCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(side * 0.18, 0.18, -0.03),
-        new THREE.Vector3(side * 0.22, 0.0, 0.03),
-        new THREE.Vector3(side * 0.19, -0.18, 0.06)
-      ]);
-      const cableMesh = new THREE.Mesh(new THREE.TubeGeometry(cableCurve, 12, 0.016, 8, false), darkFrameMat);
-      neckGroup.add(cableMesh);
-    }
-    group.add(neckGroup);
-
-    // 3. SCULPTED CHEST ARMOR & ROLE-SPECIFIC CORE MODULE
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, -0.45, 0);
     torsoGroup.userData = { agentId: agent.id };
 
-    const chestGeo = getChestGeo(archetype);
+    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
+    const chestGeo = chestGeoCache.get(archetype);
     const chestMesh = new THREE.Mesh(chestGeo, armorMat);
     chestMesh.userData = { agentId: agent.id };
     torsoGroup.add(chestMesh);
@@ -2090,127 +1719,50 @@ ${peerList}
     chestCircuit.scale.setScalar(1.008);
     torsoGroup.add(chestCircuit);
 
-    const coreSides = archetype === 'coder' ? 4 : archetype === 'analyst' ? 3 : archetype === 'guardian' ? 8 : 6;
-    const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, coreSides), eyeGlowMat);
-    coreDisc.rotation.x = Math.PI / 2;
-    if (archetype === 'coder') coreDisc.rotation.y = Math.PI / 4;
-    coreDisc.position.set(0, 0.06, 0.38);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 32), eyeGlowMat);
+    coreRing.position.set(0, 0.06, 0.39);
+    torsoGroup.add(coreRing);
 
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, coreSides === 8 ? 8 : 32), eyeGlowMat);
-    coreRing.position.set(0, 0.06, 0.385);
-    torsoGroup.add(coreDisc, coreRing);
-
-    const waistMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.26, 0.34, 24), darkFrameMat);
-    waistMesh.position.set(0, -0.58, -0.02);
-    torsoGroup.add(waistMesh);
-
-    // 4. ROLE-TAILORED SHOULDER PAULDRONS & DORSAL WINGS/FINS
     for (const side of [-1, 1]) {
-      const shoulderOffset = archetype === 'guardian' ? 0.76 : 0.68;
-      const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), darkFrameMat);
-      shoulderJoint.position.set(side * shoulderOffset, 0.26, -0.02);
-
-      const pauldronRadius = archetype === 'guardian' ? 0.29 : archetype === 'creative' ? 0.20 : 0.24;
-      const pauldronGeo = new THREE.SphereGeometry(pauldronRadius, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62);
-      const pauldron = new THREE.Mesh(pauldronGeo, armorMat);
-      pauldron.position.set(side * (shoulderOffset + 0.08), 0.28, -0.02);
-      pauldron.rotation.z = -side * (archetype === 'guardian' ? 0.55 : 0.42);
-
-      // Role-specific dorsal/shoulder hardware
-      if (archetype === 'architect') {
-        // Swept telemetry collar fins
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.22), armorMat);
-        wing.position.set(side * 0.56, 0.52, -0.22);
-        wing.rotation.z = -side * 0.38;
-        wing.rotation.x = -0.25;
-        torsoGroup.add(wing);
-      } else if (archetype === 'creative') {
-        // Layered kinetic shoulder blades
-        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.46, 4), eyeGlowMat);
-        blade.position.set(side * 0.88, 0.44, -0.06);
-        blade.rotation.z = -side * 0.68;
-        torsoGroup.add(blade);
-      } else if (archetype === 'guardian') {
-        // Heavy reactive armor plates on shoulders
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.34), darkFrameMat);
-        plate.position.set(side * 0.94, 0.30, 0);
-        plate.rotation.z = -side * 0.25;
-        torsoGroup.add(plate);
-      }
-
-      const bicepStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.46, 16), darkFrameMat);
-      bicepStrut.position.set(side * (shoulderOffset + 0.12), -0.06, -0.02);
-      bicepStrut.rotation.z = side * 0.08;
-
-      const armArmor = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.32, 20), armorMat);
-      armArmor.position.set(side * (shoulderOffset + 0.13), -0.12, 0.01);
-      armArmor.rotation.z = side * 0.08;
-
-      torsoGroup.add(shoulderJoint, pauldron, bicepStrut, armArmor);
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
+      pauldron.position.set(side * 0.75, 0.28, -0.02);
+      pauldron.rotation.z = -side * 0.45;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.36, 18), armorMat);
+      arm.position.set(side * 0.80, -0.10, 0.01);
+      arm.rotation.z = side * 0.08;
+      torsoGroup.add(pauldron, arm);
     }
-
     group.add(torsoGroup);
 
-    // 5. FLOATING LUMINOUS ROLE SYMBOL CARDS
     const cards = [];
     const cardSlots = [
-      { x: -1.18, y: 0.72, z: 0.12 },
-      { x:  1.18, y: 0.72, z: 0.12 },
-      { x: -1.24, y: -0.22, z: 0.18 },
-      { x:  1.24, y: -0.22, z: 0.18 },
-      { x: -1.05, y: -0.95, z: 0.22 },
-      { x:  1.05, y: -0.95, z: 0.22 }
+      { x: -1.18, y: 0.72, z: 0.12 }, { x: 1.18, y: 0.72, z: 0.12 },
+      { x: -1.24, y: -0.22, z: 0.18 }, { x: 1.24, y: -0.22, z: 0.18 }
     ];
-    const count = Math.min(Math.max(agent.symbolCount || 4, 4), 6);
-
-    const traceMat = new THREE.LineBasicMaterial({
-      color: sColor,
-      transparent: true,
-      opacity: agent.sleeping ? 0.12 : 0.65
-    });
-
-    for (let i = 0; i < count; i++) {
+    const traceMat = new THREE.LineBasicMaterial({ color: sColor, transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 4; i++) {
       const slot = cardSlots[i];
-      const cardTex = createRoleSymbolCardTexture(archetype, i, agent.primaryColor, agent.secondaryColor || '#38f2ff');
-      const cardMat = new THREE.MeshBasicMaterial({
-        map: cardTex,
-        transparent: true,
-        opacity: agent.sleeping ? 0.28 : 0.96,
-        side: THREE.DoubleSide,
-        depthWrite: false
-      });
-      const cardMesh = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.46), cardMat);
+      const cardMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.45, 0.45),
+        new THREE.MeshBasicMaterial({ map: createRoleSymbolCardTexture(archetype, i, agent.secondaryColor || '#38f2ff'), transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      );
       cardMesh.position.set(slot.x, slot.y, slot.z);
-      cardMesh.userData = {
-        agentId: agent.id,
-        baseX: slot.x,
-        baseY: slot.y,
-        baseZ: slot.z,
-        phase: i * 1.15
-      };
-
+      cardMesh.userData = { agentId: agent.id, baseX: slot.x, baseY: slot.y, baseZ: slot.z, phase: i * 1.15 };
       const sideSign = slot.x < 0 ? -1 : 1;
       const startPt = new THREE.Vector3(sideSign * 0.55, -0.35, 0.05);
       const elbowPt = new THREE.Vector3(slot.x * 0.76, slot.y, slot.z * 0.5);
       const endPt = new THREE.Vector3(slot.x - sideSign * 0.22, slot.y, slot.z);
-      const traceGeo = new THREE.BufferGeometry().setFromPoints([startPt, elbowPt, endPt]);
-      const traceLine = new THREE.Line(traceGeo, traceMat);
-
+      const traceLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([startPt, elbowPt, endPt]), traceMat);
       group.add(cardMesh, traceLine);
       cards.push({ mesh: cardMesh, line: traceLine, elbowPt, startPt, sideSign });
     }
 
-    // 6. HOLOGRAPHIC PEDESTAL RING (distinct polygon segments per archetype)
-    const pedestalSegs = archetype === 'guardian' ? 6 : archetype === 'coder' ? 4 : archetype === 'analyst' ? 3 : 48;
-    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, pedestalSegs);
+    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 48);
     pedestalGeo.rotateX(-Math.PI / 2);
-    const pedestalMat = new THREE.MeshBasicMaterial({
-      color: sColor,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.35
-    });
-    const pedestalMesh = new THREE.Mesh(pedestalGeo, pedestalMat);
+    const pedestalMesh = new THREE.Mesh(pedestalGeo, new THREE.MeshBasicMaterial({
+      color: agent.provider === 'groq' ? 0xf97316 : sColor,
+      side: THREE.DoubleSide, transparent: true, opacity: 0.42
+    }));
     pedestalMesh.position.y = -1.58;
     group.add(pedestalMesh);
 
@@ -2218,46 +1770,20 @@ ${peerList}
     stageGroup.add(group);
 
     return {
-      group,
-      archetype,
-      headPivot,
-      headAccessory,
-      torsoGroup,
-      leftEye,
-      rightEye,
-      mouthMesh,
-      coreDisc,
-      coreRing,
-      circuitMat,
-      eyeGlowMat,
-      traceMat,
-      pedestal: pedestalMesh,
-      cards,
-      primaryColor: pColor,
-      secondaryColor: sColor,
-      sleepLerp: agent.sleeping ? 1.0 : 0.0
+      group, archetype, headPivot, headAccessory, torsoGroup, leftEye, rightEye, mouthMesh,
+      coreRing, circuitMat, eyeGlowMat, traceMat, pedestal: pedestalMesh, cards,
+      secondaryColor: sColor, sleepLerp: agent.sleeping ? 1.0 : 0.0
     };
   }
 
   function syncStageRigs() {
     const validIds = new Set(state.agents.map(a => a.id));
-
     for (const [id, rig] of agentRigs.entries()) {
       if (!validIds.has(id)) {
         stageGroup.remove(rig.group);
-        rig.group.traverse(obj => {
-          if (obj.geometry && !headGeoCache.has(rig.archetype) && !chestGeoCache.has(rig.archetype)) {
-            obj.geometry.dispose();
-          }
-          if (obj.material) {
-            if (obj.material.map) obj.material.map.dispose();
-            obj.material.dispose();
-          }
-        });
         agentRigs.delete(id);
       }
     }
-
     const total = state.agents.length;
     state.agents.forEach((agent) => {
       let rig = agentRigs.get(agent.id);
@@ -2265,6 +1791,7 @@ ${peerList}
         rig = createAgentRig(agent);
         agentRigs.set(agent.id, rig);
       }
+      rig.pedestal.material.color.set(agent.provider === 'groq' ? '#f97316' : agent.secondaryColor);
 
       const isSelected = agent.id === state.activeAgentId;
       if (total === 1) {
@@ -2277,15 +1804,8 @@ ${peerList}
         const others = state.agents.filter(a => a.id !== state.activeAgentId);
         const oIdx = others.findIndex(a => a.id === agent.id);
         const span = Math.min(Math.PI * 0.85, others.length * 0.58);
-        const angle = others.length === 1
-          ? 0
-          : -span / 2 + (oIdx / (others.length - 1)) * span;
-        const radius = 2.95;
-        rig.targetPos = new THREE.Vector3(
-          Math.sin(angle) * radius,
-          0.12,
-          -Math.cos(angle) * 1.55 - 0.55
-        );
+        const angle = others.length === 1 ? 0 : -span / 2 + (oIdx / (others.length - 1)) * span;
+        rig.targetPos = new THREE.Vector3(Math.sin(angle) * 2.95, 0.12, -Math.cos(angle) * 1.55 - 0.55);
         rig.targetScale = 0.72;
       }
     });
@@ -2294,29 +1814,20 @@ ${peerList}
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
   let pointerDownPos = { x: 0, y: 0 };
-
-  renderer.domElement.addEventListener('pointerdown', (e) => {
-    pointerDownPos = { x: e.clientX, y: e.clientY };
-  });
-
+  renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
   renderer.domElement.addEventListener('pointerup', (e) => {
-    const dist = Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y);
-    if (dist > 6) return;
-
+    if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
     const rect = renderer.domElement.getBoundingClientRect();
     pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
-
     raycaster.setFromCamera(pointer, camera);
-    const hits = raycaster.intersectObjects(stageGroup.children, true);
-    for (const hit of hits) {
+    for (const hit of raycaster.intersectObjects(stageGroup.children, true)) {
       let obj = hit.object;
       while (obj && !obj.userData?.agentId) obj = obj.parent;
       if (obj?.userData?.agentId) {
-        const clickedId = obj.userData.agentId;
-        const targetAgent = state.agents.find(a => a.id === clickedId);
-        if (targetAgent && targetAgent.sleeping) wakeAgent(targetAgent);
-        switchAgent(clickedId);
+        const target = state.agents.find(a => a.id === obj.userData.agentId);
+        if (target?.sleeping) wakeAgent(target);
+        switchAgent(obj.userData.agentId);
         break;
       }
     }
@@ -2329,102 +1840,52 @@ ${peerList}
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
-
-    state.agents.forEach((agent, agentIdx) => {
+    state.agents.forEach((agent, idx) => {
       const rig = agentRigs.get(agent.id);
       if (!rig) return;
-
-      const isSelected = agent.id === state.activeAgentId;
       const isThinking = agent.status === 'THINKING';
       const isSpeaking = agent.status === 'SPEAKING';
-      const targetSleep = agent.sleeping ? 1.0 : 0.0;
-      rig.sleepLerp += (targetSleep - rig.sleepLerp) * 0.08;
+      rig.sleepLerp += ((agent.sleeping ? 1.0 : 0.0) - rig.sleepLerp) * 0.08;
 
       if (rig.targetPos) {
-        const sleepDrop = rig.sleepLerp * -0.32;
-        const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + agentIdx) * 0.045;
+        const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + idx) * 0.045;
         rig.group.position.x += (rig.targetPos.x - rig.group.position.x) * 0.08;
         rig.group.position.z += (rig.targetPos.z - rig.group.position.z) * 0.08;
-        rig.group.position.y += ((rig.targetPos.y + hover + sleepDrop) - rig.group.position.y) * 0.08;
+        rig.group.position.y += ((rig.targetPos.y + hover - rig.sleepLerp * 0.32) - rig.group.position.y) * 0.08;
       }
-      if (rig.targetScale) {
-        const s = rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.1;
-        rig.group.scale.setScalar(s);
-      }
+      if (rig.targetScale) rig.group.scale.setScalar(rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.1);
 
-      let localSpeech = 0.0;
-      if (isSelected && isSpeaking) {
-        const cadence = 0.45 + 0.35 * Math.abs(Math.sin(t * 11.0)) * Math.abs(Math.cos(t * 4.3));
-        state.speechEnergy = Math.max(cadence, state.speechEnergy * 0.9);
-        localSpeech = state.speechEnergy;
-      } else if (isThinking) {
-        localSpeech = 0.35 + 0.25 * Math.sin(t * 12.0);
-      }
+      let localSpeech = isSpeaking ? (0.45 + 0.35 * Math.abs(Math.sin(t * 11))) : isThinking ? (0.35 + 0.25 * Math.sin(t * 12)) : 0;
+      if (rig.headAccessory && !agent.sleeping) rig.headAccessory.rotation.z += 0.012;
 
-      if (agent.sleeping) {
-        rig.headPivot.rotation.x += (0.28 - rig.headPivot.rotation.x) * 0.06;
-        rig.headPivot.rotation.y += (0 - rig.headPivot.rotation.y) * 0.06;
-      } else {
-        const lookY = Math.sin(t * 0.9 + agentIdx * 1.7) * (isSelected ? 0.14 : 0.08);
-        const lookX = Math.cos(t * 0.7 + agentIdx) * 0.05 + (isSpeaking ? Math.sin(t * 7) * 0.03 : 0);
-        rig.headPivot.rotation.y += (lookY - rig.headPivot.rotation.y) * 0.06;
-        rig.headPivot.rotation.x += (lookX - rig.headPivot.rotation.x) * 0.06;
-      }
-      rig.torsoGroup.rotation.y = Math.sin(t * 0.6 + agentIdx) * 0.05 * (1.0 - rig.sleepLerp);
-
-      if (rig.headAccessory && !agent.sleeping) {
-        rig.headAccessory.rotation.z += 0.012;
-      }
-
-      const currentGlow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
-      if (isThinking || isSpeaking) {
-        currentGlow.lerp(whiteFlash, 0.25 + localSpeech * 0.35);
-      }
-      rig.eyeGlowMat.color.copy(currentGlow);
-
-      const eyeOpenScale = 1.0 - rig.sleepLerp * 0.78;
-      rig.leftEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
-      rig.rightEye.scale.set(1.45, 0.55 * eyeOpenScale, 0.65);
-
-      const mouthOpen = isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0;
-      rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, mouthOpen, 1.0);
-
-      const coreScale = 1.0 + (isThinking ? 0.14 * Math.sin(t * 10) : localSpeech * 0.18);
-      rig.coreRing.scale.setScalar(coreScale);
-      rig.coreRing.rotation.z += (agent.sleeping ? 0.002 : 0.015);
-      rig.pedestal.rotation.y += (agent.sleeping ? 0.001 : 0.006);
-
-      rig.circuitMat.opacity = (0.72 + localSpeech * 0.25) * (1.0 - rig.sleepLerp * 0.8);
-      rig.traceMat.opacity = (isSelected ? 0.72 : 0.38) * (1.0 - rig.sleepLerp * 0.82);
-      rig.pedestal.material.opacity = isSelected ? 0.75 : agent.sleeping ? 0.1 : 0.28;
+      const glow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
+      if (isThinking || isSpeaking) glow.lerp(whiteFlash, 0.3);
+      rig.eyeGlowMat.color.copy(glow);
+      rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0, 1.0);
+      rig.coreRing.rotation.z += agent.sleeping ? 0.002 : 0.015;
 
       rig.cards.forEach((c) => {
-        const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1.0 - rig.sleepLerp);
-        const floatX = c.mesh.userData.baseX * (1.0 - rig.sleepLerp * 0.14);
-        c.mesh.position.set(floatX, floatY, c.mesh.userData.baseZ);
-        c.mesh.material.opacity = (isSelected ? 0.96 : 0.78) * (1.0 - rig.sleepLerp * 0.68);
-
-        const endPt = new THREE.Vector3(floatX - c.sideSign * 0.22, floatY, c.mesh.userData.baseZ);
-        c.line.geometry.setFromPoints([c.startPt, c.elbowPt, endPt]);
+        const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1 - rig.sleepLerp);
+        c.mesh.position.y = floatY;
+        c.line.geometry.setFromPoints([c.startPt, c.elbowPt, new THREE.Vector3(c.mesh.userData.baseX - c.sideSign * 0.22, floatY, c.mesh.userData.baseZ)]);
       });
     });
 
     if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
-      const fromRig = agentRigs.get(state.activeRelayBeam.fromId);
-      const toRig = agentRigs.get(state.activeRelayBeam.toId);
-      if (fromRig && toRig) {
-        const p1 = fromRig.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
-        const p2 = toRig.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
+      const f = agentRigs.get(state.activeRelayBeam.fromId);
+      const to = agentRigs.get(state.activeRelayBeam.toId);
+      if (f && to) {
+        const p1 = f.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
+        const p2 = to.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
         linkGeo.setFromPoints([p1, p2]);
         linkMat.opacity = 0.9;
-        const progress = ((performance.now() - state.activeRelayBeam.startTime) % 700) / 700;
-        pulseOrb.position.lerpVectors(p1, p2, progress);
-        pulseOrbMat.opacity = 1.0;
+        pulseOrb.position.lerpVectors(p1, p2, ((performance.now() - state.activeRelayBeam.startTime) % 700) / 700);
+        pulseOrb.material.opacity = 1.0;
       }
     } else {
       state.activeRelayBeam = null;
-      linkMat.opacity = 0.0;
-      pulseOrbMat.opacity = 0.0;
+      linkMat.opacity = 0;
+      pulseOrb.material.opacity = 0;
     }
 
     controls.update();
@@ -2432,24 +1893,21 @@ ${peerList}
   }
   animate();
 
-  function handleResize() {
+  window.addEventListener('resize', () => {
     if (!container.clientWidth || !container.clientHeight) return;
     camera.aspect = container.clientWidth / container.clientHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.clientWidth, container.clientHeight);
-  }
-  window.addEventListener('resize', handleResize);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', handleResize);
-  }
+  });
 
   // ==========================================
-  // 6. LIFECYCLE, AUTONOMOUS AGENT MESH & UI
+  // 7. UI RENDERING & ORCHESTRATION LOOP
   // ==========================================
   const tabsBar = document.getElementById('tabsBar');
   const rosterStrip = document.getElementById('rosterStrip');
   const messagesContainer = document.getElementById('messagesContainer');
   const hudName = document.getElementById('hudName');
+  const hudProviderBadge = document.getElementById('hudProviderBadge');
   const hudRole = document.getElementById('hudRole');
   const hudStatus = document.getElementById('hudStatus');
   const ctxCount = document.getElementById('ctxCount');
@@ -2458,11 +1916,15 @@ ${peerList}
   const sleepToggleBtn = document.getElementById('sleepToggleBtn');
   const quickSpawnDrawer = document.getElementById('quickSpawnForm');
   const quickRoleInput = document.getElementById('quickRoleInput');
-
   const sessionArtifactBlobs = new Map();
 
   function getActiveAgent() {
     return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
+  }
+
+  function updateHudEngineBadge(agent) {
+    hudProviderBadge.textContent = `${agent.provider.toUpperCase()}: ${agent.model}`;
+    hudProviderBadge.className = `provider-pill ${agent.provider}`;
   }
 
   function setAgentStatus(agent, status) {
@@ -2471,7 +1933,7 @@ ${peerList}
       hudStatus.textContent = status;
       hudStatus.className = 'status-pill' +
         (status === 'THINKING' ? ' thinking' : status === 'SPEAKING' ? ' speaking' : status === 'SLEEPING' ? ' sleeping' : '');
-      sleepToggleBtn.textContent = agent.sleeping ? '☀️ Wake Up' : '💤 Sleep';
+      sleepToggleBtn.textContent = agent.sleeping ? '☀️ Wake' : '💤 Sleep';
     }
     renderRoster();
   }
@@ -2480,28 +1942,18 @@ ${peerList}
     if (!agent.sleeping) return;
     agent.sleeping = false;
     setAgentStatus(agent, 'IDLE');
-    agent.history.push({ role: 'system', text: `${agent.name} woke up and resumed active readiness.` });
-    persistAgents();
-    renderTabs();
-    renderRoster();
-    if (agent.id === state.activeAgentId) renderMessages();
-  }
-
-  function putAgentToSleep(agent) {
-    if (agent.sleeping) return;
-    if (agent.id === state.activeAgentId) stopSpeaking();
-    agent.sleeping = true;
-    setAgentStatus(agent, 'SLEEPING');
-    agent.history.push({ role: 'system', text: `${agent.name} entered low-power sleep mode.` });
-    persistAgents();
-    renderTabs();
-    renderRoster();
-    if (agent.id === state.activeAgentId) renderMessages();
+    persistAgents(); renderTabs(); renderRoster();
   }
 
   function toggleAgentSleep(agent) {
-    if (agent.sleeping) wakeAgent(agent);
-    else putAgentToSleep(agent);
+    if (agent.sleeping) {
+      wakeAgent(agent);
+    } else {
+      if (agent.id === state.activeAgentId) stopSpeaking();
+      agent.sleeping = true;
+      setAgentStatus(agent, 'SLEEPING');
+      persistAgents(); renderTabs(); renderRoster();
+    }
   }
 
   function renderRoster() {
@@ -2509,35 +1961,26 @@ ${peerList}
     agentCountBadge.textContent = state.agents.length;
     state.agents.forEach(agent => {
       const card = document.createElement('div');
-      const isSelected = agent.id === state.activeAgentId;
-      card.className = `agent-card ${isSelected ? 'selected' : ''} ${agent.sleeping ? 'asleep' : ''}`;
+      card.className = `agent-card ${agent.id === state.activeAgentId ? 'selected' : ''} ${agent.sleeping ? 'asleep' : ''}`;
       card.innerHTML = `
         <div class="card-top">
           <div class="card-title">
             <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
             <span>${agent.name}</span>
           </div>
-          <span style="font-size:0.63rem; color:${agent.sleeping ? '#94a3b8' : agent.status === 'THINKING' ? '#f59e0b' : '#10b981'};">
-            ${agent.sleeping ? 'SLEEP' : agent.status}
-          </span>
+          <span class="provider-pill ${agent.provider}">${agent.provider}</span>
         </div>
         <div class="card-role">${agent.role}</div>
+        <div class="card-model-tag">${agent.model}</div>
         <div class="card-actions">
           <button type="button" class="sleep-btn">${agent.sleeping ? '☀️ Wake' : '💤 Sleep'}</button>
-          ${state.agents.length > 1 ? `<button type="button" class="danger del-btn" title="Delete Agent">🗑</button>` : ''}
+          ${state.agents.length > 1 ? `<button type="button" class="danger del-btn">🗑</button>` : ''}
         </div>
       `;
-
       card.addEventListener('click', (e) => {
-        if (e.target.closest('.sleep-btn')) {
-          e.stopPropagation();
-          toggleAgentSleep(agent);
-        } else if (e.target.closest('.del-btn')) {
-          e.stopPropagation();
-          removeAgent(agent.id);
-        } else {
-          switchAgent(agent.id);
-        }
+        if (e.target.closest('.sleep-btn')) { e.stopPropagation(); toggleAgentSleep(agent); }
+        else if (e.target.closest('.del-btn')) { e.stopPropagation(); removeAgent(agent.id); }
+        else switchAgent(agent.id);
       });
       rosterStrip.appendChild(card);
     });
@@ -2550,15 +1993,12 @@ ${peerList}
       tab.className = `tab ${agent.id === state.activeAgentId ? 'active' : ''} ${agent.sleeping ? 'asleep' : ''}`;
       tab.innerHTML = `
         <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
-        <span>${agent.name}${agent.sleeping ? ' (zzz)' : ''}</span>
-        ${state.agents.length > 1 ? `<span class="tab-close" data-id="${agent.id}" title="Delete agent">×</span>` : ''}
+        <span>${agent.name}</span>
+        ${state.agents.length > 1 ? `<span class="tab-close" data-id="${agent.id}">×</span>` : ''}
       `;
       tab.addEventListener('click', (e) => {
-        if (e.target.classList.contains('tab-close')) {
-          removeAgent(e.target.dataset.id);
-        } else {
-          switchAgent(agent.id);
-        }
+        if (e.target.classList.contains('tab-close')) removeAgent(e.target.dataset.id);
+        else switchAgent(agent.id);
       });
       tabsBar.appendChild(tab);
     });
@@ -2566,13 +2006,10 @@ ${peerList}
     const addTabBtn = document.createElement('button');
     addTabBtn.type = 'button';
     addTabBtn.className = 'tab-add-btn';
-    addTabBtn.title = 'Raise a new agent directly from the chat panel';
     addTabBtn.textContent = '+ New Agent';
     addTabBtn.addEventListener('click', () => {
       quickSpawnDrawer.classList.toggle('open');
-      if (quickSpawnDrawer.classList.contains('open')) {
-        quickRoleInput.focus();
-      }
+      if (quickSpawnDrawer.classList.contains('open')) quickRoleInput.focus();
     });
     tabsBar.appendChild(addTabBtn);
   }
@@ -2582,13 +2019,7 @@ ${peerList}
     messagesContainer.innerHTML = '';
     agent.history.forEach(m => {
       const div = document.createElement('div');
-      const cssRole = m.role === 'user'
-        ? (m.isTask ? 'task' : 'user')
-        : m.role === 'relay'
-          ? 'relay'
-          : m.role === 'system'
-            ? 'system'
-            : 'agent';
+      const cssRole = m.role === 'user' ? (m.isTask ? 'task' : 'user') : m.role === 'relay' ? 'relay' : m.role === 'system' ? 'system' : 'agent';
       div.className = `msg ${cssRole}`;
 
       const textSpan = document.createElement('div');
@@ -2602,28 +2033,19 @@ ${peerList}
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'artifact-btn';
-          if (art.type === 'ERROR') {
-            btn.style.borderColor = '#ef4444';
-            btn.style.color = '#fca5a5';
-            btn.textContent = `⚠️ ${art.name}: ${art.error}`;
-          } else {
-            const locLabel = art.savedInSandbox ? 'Saved to Sandbox ✓' : 'Download';
-            btn.textContent = `⬇ ${art.name} (${locLabel})`;
-            btn.addEventListener('click', () => {
-              const blob = sessionArtifactBlobs.get(art.blobKey);
-              if (blob) {
-                triggerBlobDownload(blob, art.downloadName || art.name);
-              } else {
-                alert('File already saved to your sandbox or downloaded when generated.');
-              }
-            });
-          }
+          btn.textContent = art.type === 'ERROR' ? `⚠️ ${art.name}: ${art.error}` : `⬇ ${art.name} (${art.savedInSandbox ? 'Sandbox ✓' : 'Download'})`;
+          btn.addEventListener('click', () => {
+            const blob = sessionArtifactBlobs.get(art.blobKey);
+            if (blob) triggerBlobDownload(blob, art.downloadName || art.name);
+          });
           artBar.appendChild(btn);
         });
         div.appendChild(artBar);
       }
 
       if (m.role === 'model' && m.text) {
+        const footer = document.createElement('div');
+        footer.className = 'msg-meta-footer';
         const replayBtn = document.createElement('button');
         replayBtn.type = 'button';
         replayBtn.className = 'speak-replay-btn';
@@ -2632,9 +2054,15 @@ ${peerList}
           if (agent.sleeping) wakeAgent(agent);
           speakText(m.text, agent, true);
         });
-        div.appendChild(replayBtn);
-      }
+        footer.appendChild(replayBtn);
 
+        if (m.confirmedModel) {
+          const modelSpan = document.createElement('span');
+          modelSpan.textContent = `✓ ${m.confirmedModel}`;
+          footer.appendChild(modelSpan);
+        }
+        div.appendChild(footer);
+      }
       messagesContainer.appendChild(div);
     });
     messagesContainer.scrollTop = messagesContainer.scrollHeight;
@@ -2662,7 +2090,9 @@ ${peerList}
     rimLight.color.set(agent.secondaryColor || '#38f2ff');
     document.documentElement.style.setProperty('--accent', agent.primaryColor);
     hudName.textContent = agent.name;
-    hudRole.textContent = `${agent.role} (${agent.archetype.toUpperCase()}) • ${agent.specialty}`;
+    hudRole.textContent = `${agent.role} • ${agent.specialty}`;
+    updateHudEngineBadge(agent);
+    rebuildEngineDropdowns();
     syncVoiceControlsUI(agent);
     setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
     renderTabs();
@@ -2674,76 +2104,39 @@ ${peerList}
 
   function removeAgent(id) {
     if (state.agents.length <= 1) return;
-    const target = state.agents.find(a => a.id === id);
-    if (!confirm(`Delete agent "${target?.name}" and its saved history?`)) return;
-
     state.agents = state.agents.filter(a => a.id !== id);
-    if (state.activeAgentId === id) {
-      switchAgent(state.agents[0].id);
-    } else {
-      renderTabs();
-      renderRoster();
-      syncStageRigs();
-      persistAgents();
-    }
+    if (state.activeAgentId === id) switchAgent(state.agents[0].id);
+    else { renderTabs(); renderRoster(); syncStageRigs(); persistAgents(); }
   }
 
-  sleepToggleBtn.addEventListener('click', () => {
-    toggleAgentSleep(getActiveAgent());
-  });
+  sleepToggleBtn.addEventListener('click', () => toggleAgentSleep(getActiveAgent()));
 
-  // Left-Pane Spawn Form
   document.getElementById('spawnForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const roleInput = document.getElementById('newRoleInput');
     const spawnBtn = document.getElementById('spawnBtn');
     const roleText = roleInput.value.trim();
     if (!roleText) return;
-
     spawnBtn.disabled = true;
-    spawnBtn.textContent = 'Synthesizing...';
-    const current = getActiveAgent();
-    setAgentStatus(current, 'THINKING');
-
     try {
       roleInput.value = '';
-      setAgentStatus(current, current.sleeping ? 'SLEEPING' : 'IDLE');
-      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true });
-    } catch (err) {
-      alert(`Error creating agent: ${err.message}`);
-      setAgentStatus(current, current.sleeping ? 'SLEEPING' : 'IDLE');
+      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: spawnEngineSelect.value });
     } finally {
       spawnBtn.disabled = false;
-      spawnBtn.textContent = '+ Raise Agent';
     }
   });
 
-  // Right-Pane Quick-Spawn Drawer Form
-  document.getElementById('closeQuickSpawnBtn').addEventListener('click', () => {
-    quickSpawnDrawer.classList.remove('open');
-  });
-
+  document.getElementById('closeQuickSpawnBtn').addEventListener('click', () => quickSpawnDrawer.classList.remove('open'));
   quickSpawnDrawer.addEventListener('submit', async (e) => {
     e.preventDefault();
-    const quickBtn = document.getElementById('quickSpawnBtn');
     const roleText = quickRoleInput.value.trim();
     if (!roleText) return;
-
-    quickBtn.disabled = true;
-    quickBtn.textContent = 'Spawning...';
-    try {
-      quickRoleInput.value = '';
-      quickSpawnDrawer.classList.remove('open');
-      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true });
-    } catch (err) {
-      alert(`Error creating agent: ${err.message}`);
-    } finally {
-      quickBtn.disabled = false;
-      quickBtn.textContent = 'Spawn Here';
-    }
+    quickRoleInput.value = '';
+    quickSpawnDrawer.classList.remove('open');
+    await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: quickEngineSelect.value });
   });
 
-  // Autonomous Inter-Agent & Artifact Execution Engine
+  // Autonomous Execution & Lead-Controlled Multi-Provider Spawning
   async function runAgentTurn(agent, hopCount = 0) {
     if (agent.sleeping) wakeAgent(agent);
 
@@ -2758,10 +2151,8 @@ ${peerList}
     };
 
     setAgentStatus(agent, 'THINKING');
-    let fullResponse = '';
-
     try {
-      fullResponse = await streamAgentReply(agent, (chunk) => {
+      const { fullText: fullResponse, confirmedModel } = await streamAgentReply(agent, (chunk) => {
         replyObj.text += chunk;
         const bubble = getBubble();
         if (bubble) {
@@ -2769,65 +2160,50 @@ ${peerList}
           messagesContainer.scrollTop = messagesContainer.scrollHeight;
         }
       });
+      replyObj.confirmedModel = confirmedModel;
 
-      // Handle [[READ_FILE: path]] from mounted sandbox
-      const readRegex = /\[\[READ_FILE:\s*([^\]]+?)\s*\]\]/i;
-      const readMatch = fullResponse.match(readRegex);
+      // [[READ_FILE: path]]
+      const readMatch = fullResponse.match(/\[\[READ_FILE:\s*([^\]]+?)\s*\]\]/i);
       if (readMatch && hopCount < MAX_DELEGATION_HOPS) {
         const targetPath = readMatch[1].trim();
-        replyObj.text = fullResponse.replace(readRegex, '').trim() || `Reading "${targetPath}" from sandbox...`;
+        replyObj.text = fullResponse.replace(readMatch[0], '').trim() || `Reading "${targetPath}"...`;
         try {
-          const fileContent = await readFromSandbox(targetPath);
-          agent.history.push({
-            role: 'relay',
-            text: `📂 Read "${targetPath}" from sandbox (${fileContent.length} chars)`
-          });
-          agent.history.push({
-            role: 'user',
-            text: `[Sandbox file "${targetPath}" contents]:\n${fileContent.slice(0, 12000)}\n\nContinue fulfilling the user's request.`
-          });
-        } catch (readErr) {
-          agent.history.push({
-            role: 'user',
-            text: `[Sandbox read error for "${targetPath}"]: ${readErr.message}`
-          });
+          const content = await readFromSandbox(targetPath);
+          agent.history.push({ role: 'user', text: `[Sandbox "${targetPath}"]:\n${content.slice(0, 12000)}` });
+        } catch (err) {
+          agent.history.push({ role: 'user', text: `[Read error]: ${err.message}` });
         }
-        if (agent.id === state.activeAgentId) renderMessages();
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // Handle [[SPAWN: Role | task]]
+      // [[SPAWN: Role | provider:model | reason | task]]
       const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const spawnMatch = fullResponse.match(spawnRegex);
-
       if (spawnMatch && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
         const newRole = spawnMatch[1].trim();
-        const subTask = spawnMatch[2].trim();
+        const parts = spawnMatch[2].split('|').map(s => s.trim());
 
-        replyObj.text = fullResponse.replace(spawnRegex, '').trim() ||
-          `Raising new specialist (${newRole}) for: "${subTask}"`;
+        let engineOverride = 'auto';
+        let rationale = '';
+        let subTask = parts[0];
 
-        agent.history.push({
-          role: 'relay',
-          text: `✨ Dynamically spawning new agent "${newRole}"...`
-        });
+        if (parts.length >= 3 && /^(gemini|groq|auto)/i.test(parts[0])) {
+          engineOverride = parts[0].toLowerCase();
+          rationale = parts[1];
+          subTask = parts.slice(2).join(' | ');
+        } else if (parts.length === 2 && /^(gemini|groq|auto)/i.test(parts[0])) {
+          engineOverride = parts[0].toLowerCase();
+          subTask = parts[1];
+        }
+
+        replyObj.text = fullResponse.replace(spawnRegex, '').trim() || `Raising specialist (${newRole})...`;
+        const reasonNote = rationale ? ` — Reason: ${rationale}` : '';
+        agent.history.push({ role: 'relay', text: `✨ Lead selected [${engineOverride}] for "${newRole}"${reasonNote}` });
         if (agent.id === state.activeAgentId) renderMessages();
 
-        const spawnedAgent = await createAndRegisterAgent(newRole, { autoSwitch: false, speakGreeting: false });
-
-        agent.history.push({
-          role: 'relay',
-          text: `🔗 Assigned to newly raised ${spawnedAgent.name}: "${subTask}"`
-        });
-        spawnedAgent.history.push({
-          role: 'relay',
-          text: `🔗 Raised & tasked by ${agent.name}`
-        });
-        spawnedAgent.history.push({
-          role: 'user',
-          text: `[From ${agent.name}]: ${subTask}`,
-          isTask: true
-        });
+        const spawnedAgent = await createAndRegisterAgent(newRole, { autoSwitch: false, speakGreeting: false, engineOverride });
+        agent.history.push({ role: 'relay', text: `🔗 Assigned to ${spawnedAgent.name} [${spawnedAgent.provider}:${spawnedAgent.model}]: "${subTask}"` });
+        spawnedAgent.history.push({ role: 'user', text: `[From Lead ${agent.name}]: ${subTask}`, isTask: true });
 
         triggerRelayVisual(agent.id, spawnedAgent.id, 3800);
         if (agent.id === state.activeAgentId) renderMessages();
@@ -2836,46 +2212,25 @@ ${peerList}
         const peerReply = await runAgentTurn(spawnedAgent, hopCount + 1);
 
         triggerRelayVisual(spawnedAgent.id, agent.id, 3000);
-        agent.history.push({
-          role: 'relay',
-          text: `📩 Response received from ${spawnedAgent.name}`
-        });
+        agent.history.push({ role: 'relay', text: `📩 Response received from ${spawnedAgent.name}` });
         agent.history.push({
           role: 'user',
-          text: `[Newly raised ${spawnedAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another SPAWN or DELEGATE tag.`
+          text: `[${spawnedAgent.name} (${spawnedAgent.provider}:${spawnedAgent.model}) replied]:\n${peerReply}\n\nSynthesize your final response without another SPAWN or DELEGATE tag.`
         });
-
         if (agent.id === state.activeAgentId) renderMessages();
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // Handle [[DELEGATE: PeerName | task]]
+      // [[DELEGATE: PeerName | task]]
       const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const match = fullResponse.match(delegateRegex);
-
       if (match && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
-        const targetName = match[1].trim();
+        const peerAgent = findAgentByQuery(match[1]);
         const subTask = match[2].trim();
-        const peerAgent = findAgentByQuery(targetName);
-
         if (peerAgent && peerAgent.id !== agent.id) {
-          replyObj.text = fullResponse.replace(delegateRegex, '').trim() ||
-            `Delegating to ${peerAgent.name}: "${subTask}"`;
-
-          agent.history.push({
-            role: 'relay',
-            text: `🔗 Delegated to ${peerAgent.name}: "${subTask}"`
-          });
-          peerAgent.history.push({
-            role: 'relay',
-            text: `🔗 Incoming request from ${agent.name}`
-          });
-          peerAgent.history.push({
-            role: 'user',
-            text: `[From ${agent.name}]: ${subTask}`,
-            isTask: true
-          });
-
+          replyObj.text = fullResponse.replace(delegateRegex, '').trim() || `Delegating to ${peerAgent.name}...`;
+          agent.history.push({ role: 'relay', text: `🔗 Delegated to ${peerAgent.name} [${peerAgent.provider}]: "${subTask}"` });
+          peerAgent.history.push({ role: 'user', text: `[From ${agent.name}]: ${subTask}`, isTask: true });
           triggerRelayVisual(agent.id, peerAgent.id, 3500);
           if (agent.id === state.activeAgentId) renderMessages();
 
@@ -2883,35 +2238,20 @@ ${peerList}
           const peerReply = await runAgentTurn(peerAgent, hopCount + 1);
 
           triggerRelayVisual(peerAgent.id, agent.id, 3000);
-          agent.history.push({
-            role: 'relay',
-            text: `📩 Response received from ${peerAgent.name}`
-          });
-          agent.history.push({
-            role: 'user',
-            text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize this into your final answer for the user without emitting another DELEGATE or SPAWN tag.`
-          });
-
+          agent.history.push({ role: 'relay', text: `📩 Response received from ${peerAgent.name}` });
+          agent.history.push({ role: 'user', text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize final response.` });
           if (agent.id === state.activeAgentId) renderMessages();
           return await runAgentTurn(agent, hopCount + 1);
         }
       }
 
-      // Execute any [[FILE:...]], [[PDF:...]], or [[ZIP:...]] artifacts
       const { cleanedText, artifacts } = await processAgentArtifacts(replyObj.text);
       replyObj.text = cleanedText;
       if (artifacts.length > 0) {
         replyObj.artifacts = artifacts.map((art, i) => {
           const blobKey = `${Date.now()}-${i}-${art.name}`;
           if (art.blob) sessionArtifactBlobs.set(blobKey, art.blob);
-          return {
-            name: art.name,
-            downloadName: art.downloadName || art.name,
-            type: art.type,
-            savedInSandbox: art.savedInSandbox,
-            error: art.error,
-            blobKey
-          };
+          return { name: art.name, downloadName: art.downloadName || art.name, type: art.type, savedInSandbox: art.savedInSandbox, error: art.error, blobKey };
         });
       }
 
@@ -2935,19 +2275,6 @@ ${peerList}
 
   async function dispatchToAgent(rawText, isTask = false) {
     stopSpeaking();
-
-    const slashSpawn = rawText.match(/^\/spawn\s+([^:\n]+)(?::\s*([\s\S]+))?$/i);
-    if (slashSpawn) {
-      const roleTitle = slashSpawn[1].trim();
-      const initialTask = slashSpawn[2]?.trim();
-      addSystemNote(`Synthesizing new agent: ${roleTitle}...`);
-      await createAndRegisterAgent(roleTitle, { autoSwitch: true, speakGreeting: !initialTask });
-      if (initialTask) {
-        await dispatchToAgent(initialTask, true);
-      }
-      return;
-    }
-
     let targetAgent = getActiveAgent();
     let cleanText = rawText;
 
@@ -2957,54 +2284,30 @@ ${peerList}
       if (mentioned) {
         targetAgent = mentioned;
         cleanText = mentionMatch[2].trim();
-        if (targetAgent.id !== state.activeAgentId) {
-          switchAgent(targetAgent.id);
-        }
+        if (targetAgent.id !== state.activeAgentId) switchAgent(targetAgent.id);
       }
     }
-
     if (targetAgent.sleeping) wakeAgent(targetAgent);
-
-    const formattedText = isTask ? `[ASSIGNED TASK]: ${cleanText}` : cleanText;
-    targetAgent.history.push({ role: 'user', text: formattedText, isTask });
+    targetAgent.history.push({ role: 'user', text: isTask ? `[ASSIGNED TASK]: ${cleanText}` : cleanText, isTask });
     renderMessages();
-
     await runAgentTurn(targetAgent, 0);
   }
 
-  // @Mention Autocomplete
   const chatInput = document.getElementById('chatInput');
   const mentionPopup = document.getElementById('mentionPopup');
-
   chatInput.addEventListener('input', () => {
-    const val = chatInput.value;
-    const match = val.match(/(?:^|\s)@([^\s]*)$/);
-    if (!match) {
-      mentionPopup.classList.remove('open');
-      return;
-    }
-    const query = match[1].toLowerCase();
-    const matches = state.agents.filter(a =>
-      a.name.toLowerCase().includes(query) || a.role.toLowerCase().includes(query)
-    );
-    if (matches.length === 0) {
-      mentionPopup.classList.remove('open');
-      return;
-    }
-
+    const match = chatInput.value.match(/(?:^|\s)@([^\s]*)$/);
+    if (!match) { mentionPopup.classList.remove('open'); return; }
+    const q = match[1].toLowerCase();
+    const matches = state.agents.filter(a => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
+    if (!matches.length) { mentionPopup.classList.remove('open'); return; }
     mentionPopup.innerHTML = '';
     matches.forEach(a => {
       const item = document.createElement('div');
       item.className = 'mention-item';
-      item.innerHTML = `
-        <span><b style="color:${a.primaryColor}">@${a.name.replace(/\s+/g, '')}</b> (${a.role})</span>
-        <span style="font-size:0.72rem; color:#94a3b8;">${a.sleeping ? '💤 Sleeping' : '● Ready'}</span>
-      `;
+      item.innerHTML = `<span><b style="color:${a.primaryColor}">@${a.name.replace(/\s+/g, '')}</b> (${a.role})</span><span class="provider-pill ${a.provider}">${a.provider}</span>`;
       item.addEventListener('click', () => {
-        chatInput.value = val.replace(/(?:^|\s)@([^\s]*)$/, (m) => {
-          const leadingSpace = m.startsWith(' ') ? ' ' : '';
-          return `${leadingSpace}@${a.name.replace(/\s+/g, '')} `;
-        });
+        chatInput.value = chatInput.value.replace(/(?:^|\s)@([^\s]*)$/, (m) => `${m.startsWith(' ') ? ' ' : ''}@${a.name.replace(/\s+/g, '')} `);
         mentionPopup.classList.remove('open');
         chatInput.focus();
       });
@@ -3016,10 +2319,10 @@ ${peerList}
   document.getElementById('taskForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const taskInput = document.getElementById('taskInput');
-    const taskText = taskInput.value.trim();
-    if (!taskText) return;
+    if (!taskInput.value.trim()) return;
+    const t = taskInput.value.trim();
     taskInput.value = '';
-    await dispatchToAgent(taskText, true);
+    await dispatchToAgent(t, true);
   });
 
   chatInput.addEventListener('keydown', (e) => {
@@ -3027,55 +2330,47 @@ ${peerList}
       e.preventDefault();
       mentionPopup.classList.remove('open');
       document.getElementById('chatForm').dispatchEvent(new Event('submit'));
-    } else if (e.key === 'Escape') {
-      mentionPopup.classList.remove('open');
     }
   });
 
   document.getElementById('chatForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     mentionPopup.classList.remove('open');
-    const text = chatInput.value.trim();
-    if (!text) return;
+    if (!chatInput.value.trim()) return;
+    const t = chatInput.value.trim();
     chatInput.value = '';
-    await dispatchToAgent(text, false);
+    await dispatchToAgent(t, false);
   });
 
   document.getElementById('clearChatBtn').addEventListener('click', () => {
     stopSpeaking();
-    const agent = getActiveAgent();
-    agent.history = [{ role: 'model', text: `${agent.name} conversation memory cleared.` }];
+    const a = getActiveAgent();
+    a.history = [{ role: 'model', text: `${a.name} memory cleared.` }];
     persistAgents();
     renderMessages();
   });
 
-  // Export & Import JSON Backup
   document.getElementById('exportBtn').addEventListener('click', () => {
-    const blob = new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' });
-    triggerBlobDownload(blob, `agent_foundry_roster_${new Date().toISOString().slice(0,10)}.json`);
+    triggerBlobDownload(new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' }), `agent_foundry_roster.json`);
   });
 
-  const importBtn = document.getElementById('importBtn');
   const importFileInput = document.getElementById('importFileInput');
-  importBtn.addEventListener('click', () => importFileInput.click());
+  document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
   importFileInput.addEventListener('change', async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('Invalid roster file.');
-      state.agents = parsed.map(a => ({ ...a, status: a.sleeping ? 'SLEEPING' : 'IDLE' }));
-      switchAgent(state.agents[0].id);
-      persistAgents();
-      addSystemNote(`Restored ${state.agents.length} agents from ${file.name}.`);
-    } catch (err) {
-      alert(`Import failed: ${err.message}`);
-    } finally {
-      importFileInput.value = '';
-    }
+      if (Array.isArray(parsed) && parsed.length) {
+        state.agents = parsed.map(a => ({ ...a, provider: a.provider || 'gemini', status: a.sleeping ? 'SLEEPING' : 'IDLE' }));
+        switchAgent(state.agents[0].id);
+        persistAgents();
+      }
+    } catch (err) { alert(`Import failed: ${err.message}`); }
+    finally { importFileInput.value = ''; }
   });
 
-  // Initialize Stage & Roster
+  rebuildEngineDropdowns();
   switchAgent(state.activeAgentId);
 </script>
 </body>
