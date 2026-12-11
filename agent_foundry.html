@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Agent Foundry 3D — Multi-Provider (Gemini + Groq) Cybernetic Mesh</title>
+  <title>Agent Foundry 3D — Multi-Project, Multi-Provider & Permission-Gated GitHub</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
@@ -17,6 +17,7 @@
       --accent: #38bdf8;
       --accent-glow: rgba(56, 189, 248, 0.25);
       --groq: #f97316;
+      --gh: #a855f7;
       --success: #10b981;
       --warn: #f59e0b;
       --sleep: #64748b;
@@ -68,7 +69,7 @@
       color: var(--text-main);
       padding: 4px 8px;
       border-radius: 6px;
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       outline: none;
     }
     input:focus, select:focus { border-color: var(--accent); }
@@ -91,6 +92,14 @@
       background: rgba(249, 115, 22, 0.2);
       border-color: var(--groq);
     }
+    button.gh-btn {
+      border-color: rgba(168, 85, 247, 0.6);
+      color: #d8b4fe;
+    }
+    button.gh-btn:hover:not(:disabled) {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: var(--gh);
+    }
     button.danger:hover { border-color: var(--danger); color: var(--danger); }
     button.active-toggle {
       border-color: var(--success);
@@ -104,12 +113,37 @@
     }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     .persist-label {
-      font-size: 0.71rem;
+      font-size: 0.7rem;
       color: var(--text-dim);
       display: flex;
       align-items: center;
       gap: 4px;
       cursor: pointer;
+    }
+
+    /* Project Workspace Bar */
+    .project-bar {
+      background: #0a101d;
+      border-bottom: 1px solid var(--border);
+      padding: 5px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+    .project-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .project-badge {
+      color: #c084fc;
+      font-weight: 700;
+      letter-spacing: 0.3px;
     }
 
     main {
@@ -157,9 +191,30 @@
       border-radius: 8px;
       pointer-events: auto;
     }
-    .hud-badge h2 { font-size: 0.88rem; color: #fff; display: flex; align-items: center; gap: 6px; }
+    .hud-badge h2 { font-size: 0.88rem; color: #fff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
     .hud-badge p { font-size: 0.71rem; color: var(--accent); margin-top: 2px; }
     .hud-hint { font-size: 0.67rem; color: var(--text-dim); margin-top: 3px; }
+
+    .hud-right-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .zoom-controls {
+      display: flex;
+      gap: 4px;
+      background: rgba(14, 21, 35, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+    .zoom-controls button {
+      padding: 2px 7px;
+      font-size: 0.72rem;
+    }
 
     .provider-pill {
       font-size: 0.62rem;
@@ -198,8 +253,8 @@
       flex-shrink: 0;
     }
     .agent-card {
-      min-width: 168px;
-      max-width: 210px;
+      min-width: 175px;
+      max-width: 215px;
       background: var(--bg-card);
       border: 1px solid var(--border);
       border-radius: 8px;
@@ -226,7 +281,7 @@
     .card-role { font-size: 0.67rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .card-model-tag { font-size: 0.62rem; font-family: ui-monospace, monospace; color: #cbd5e1; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
     .card-actions { display: flex; gap: 4px; margin-top: 2px; }
-    .card-actions button { flex: 1; padding: 2px 5px; font-size: 0.65rem; }
+    .card-actions button, .card-actions select { flex: 1; padding: 2px 4px; font-size: 0.64rem; }
 
     .spawn-bar {
       background: rgba(14, 21, 35, 0.96);
@@ -331,12 +386,12 @@
       flex-shrink: 0;
     }
     .agent-config-bar select {
-      max-width: 185px;
+      max-width: 165px;
       padding: 2px 6px;
-      font-size: 0.71rem;
+      font-size: 0.7rem;
     }
     .voice-slider-group { display: inline-flex; align-items: center; gap: 3px; }
-    .voice-slider-group input[type="range"] { width: 48px; padding: 0; accent-color: var(--accent); cursor: pointer; }
+    .voice-slider-group input[type="range"] { width: 44px; padding: 0; accent-color: var(--accent); cursor: pointer; }
 
     .task-bar {
       padding: 6px 10px;
@@ -360,7 +415,7 @@
       -webkit-overflow-scrolling: touch;
     }
     .msg {
-      max-width: 90%;
+      max-width: 92%;
       padding: 8px 12px;
       border-radius: 10px;
       font-size: 0.84rem;
@@ -378,6 +433,65 @@
     }
     .msg.agent { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
     .msg.system { align-self: center; font-size: 0.73rem; color: var(--text-dim); background: transparent; border: 1px dashed var(--border); }
+
+    /* Permission Gate Card for GitHub Upload / Test */
+    .permission-gate {
+      align-self: stretch;
+      max-width: 100%;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .permission-gate.approved {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.6);
+    }
+    .permission-gate.rejected {
+      background: rgba(239, 68, 68, 0.12);
+      border-color: rgba(239, 68, 68, 0.5);
+    }
+    .gate-header {
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: #fbbf24;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .permission-gate.approved .gate-header { color: #34d399; }
+    .permission-gate.rejected .gate-header { color: #f87171; }
+    .gate-code-preview {
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: #e2e8f0;
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .gate-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .btn-approve {
+      background: var(--success);
+      color: #04130d;
+      border-color: var(--success);
+    }
+    .btn-reject {
+      background: rgba(239, 68, 68, 0.18);
+      color: #fca5a5;
+      border-color: var(--danger);
+    }
 
     .msg-meta-footer {
       display: flex;
@@ -438,7 +552,7 @@
     .chat-input-area textarea:focus { border-color: var(--accent); }
 
     @media (max-width: 900px) {
-      main { grid-template-columns: 1fr; grid-template-rows: 37% 63%; }
+      main { grid-template-columns: 1fr; grid-template-rows: 38% 62%; }
       .stage-pane { border-right: none; border-bottom: 1px solid var(--border); }
       #webgl-container { min-height: 100px; }
     }
@@ -451,18 +565,21 @@
     <span>◆ AGENT FOUNDRY 3D</span>
   </div>
   <form class="api-controls" onsubmit="return false;">
-    <input type="password" id="geminiKeyInput" autocomplete="off" placeholder="Gemini Key..." size="11" title="Google Gemini API Key" />
-    <button type="button" id="fetchGeminiBtn" title="Discover active Gemini 3 / 4 models">Gemini Models</button>
+    <input type="password" id="geminiKeyInput" autocomplete="off" placeholder="Gemini Key..." size="10" title="Google Gemini API Key" />
+    <button type="button" id="fetchGeminiBtn" title="Discover active Gemini 3 / 4 models">Gemini</button>
 
-    <input type="password" id="groqKeyInput" autocomplete="off" placeholder="Groq Key (gsk_...)..." size="13" title="Groq LPU API Key" />
-    <button type="button" id="fetchGroqBtn" class="groq-btn" title="Discover & probe active Groq chat models">Groq Models</button>
+    <input type="password" id="groqKeyInput" autocomplete="off" placeholder="Groq Key..." size="10" title="Groq LPU API Key" />
+    <button type="button" id="fetchGroqBtn" class="groq-btn" title="Discover & probe active Groq chat models">Groq</button>
+
+    <input type="password" id="githubTokenInput" autocomplete="off" placeholder="GitHub PAT..." size="11" title="GitHub Fine-Grained Personal Access Token (stored in sessionStorage by default)" />
+    <button type="button" id="verifyGithubBtn" class="gh-btn" title="Verify GitHub token & list accessible repos">GitHub</button>
 
     <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
       <input type="checkbox" id="persistKeyChk" /> Persist Keys
     </label>
 
-    <button type="button" id="mountSandboxBtn" title="Mount a local folder for real file I/O">📁 Sandbox</button>
-    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow Lead to autonomously spawn & route specialists across Gemini & Groq">🔗 Auto-Mesh: ON</button>
+    <button type="button" id="mountSandboxBtn" title="Mount a local folder for real file I/O">📁 Folder</button>
+    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow Lead to autonomously spawn & route specialists">🔗 Mesh</button>
     <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice">🔊 Voice</button>
     <button type="button" id="exportBtn">Export</button>
     <button type="button" id="importBtn">Import</button>
@@ -470,43 +587,68 @@
   </form>
 </header>
 
+<!-- Multi-Project Workspace Bar -->
+<div class="project-bar">
+  <div class="project-group">
+    <span class="project-badge">🗂 PROJECT:</span>
+    <select id="projectSelect" title="Switch active project workspace"></select>
+    <button type="button" id="newProjectBtn">+ New Project</button>
+    <button type="button" id="deleteProjectBtn" class="danger" title="Delete current project (agents move to Default)">🗑</button>
+  </div>
+  <div class="project-group">
+    <label for="projectRepoInput" style="color:var(--text-dim);">GitHub Repo:</label>
+    <input type="text" id="projectRepoInput" placeholder="owner/repo (e.g. user/my-app)" size="20" list="ghReposDatalist" />
+    <datalist id="ghReposDatalist"></datalist>
+    <input type="text" id="projectBranchInput" placeholder="branch (main)" size="10" value="main" />
+    <button type="button" id="saveProjectRepoBtn" class="gh-btn">Bind Repo</button>
+  </div>
+</div>
+
 <main>
-  <!-- Left Half: Role-Customized Cybernetic 3D Stage + Roster Cards + Spawn Bar -->
+  <!-- Left Half: Role-Customized Cybernetic 3D Amphitheater + Zoom Controls + Roster Cards -->
   <section class="stage-pane">
     <div id="webgl-container"></div>
     <div class="agent-hud">
       <div class="hud-badge">
         <h2><span id="hudName">Architect Prime</span> <span id="hudProviderBadge" class="provider-pill gemini">GEMINI</span></h2>
         <p id="hudRole">Lead System Architect • Modular design & APIs</p>
-        <div class="hud-hint" id="saveStatus">● Saved locally • Click any android to focus</div>
+        <div class="hud-hint" id="saveStatus">● Saved locally • Scroll/pinch or use zoom buttons</div>
       </div>
-      <div class="status-pill" id="hudStatus">IDLE</div>
+      <div class="hud-right-stack">
+        <div class="status-pill" id="hudStatus">IDLE</div>
+        <div class="zoom-controls">
+          <button type="button" id="zoomInBtn" title="Zoom In">➕</button>
+          <button type="button" id="zoomOutBtn" title="Zoom Out">➖</button>
+          <button type="button" id="fitAllBtn" title="Zoom out to frame every agent in this project">🔭 Fit All</button>
+          <button type="button" id="focusActiveBtn" title="Focus on selected lead agent">🎯 Focus</button>
+        </div>
+      </div>
     </div>
 
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise agent (e.g., 'Python Parser', 'Security Auditor', 'Data Analyst', 'UI Designer')..." required />
-      <select id="spawnEngineSelect" title="Choose initial provider/model for the new agent">
+      <input type="text" id="newRoleInput" placeholder="Raise agent in current project (e.g., 'GitHub Bug Fixer', 'Python Tester', '3D Shader Dev')..." required />
+      <select id="spawnEngineSelect" title="Choose initial provider/model">
         <option value="auto">Engine: Auto</option>
       </select>
       <button type="submit" class="primary" id="spawnBtn">+ Raise</button>
     </form>
   </section>
 
-  <!-- Right Half: Tabbed Conversations, Per-Agent Engine & Voice Tuner, Task Dispatch -->
+  <!-- Right Half: Tabbed Conversations, Per-Agent Engine/Project/Voice Tuner, Task Dispatch -->
   <section class="chat-pane">
     <div class="tabs-bar" id="tabsBar"></div>
 
     <form class="quick-spawn-drawer" id="quickSpawnForm">
-      <input type="text" id="quickRoleInput" placeholder="New agent role (e.g., 'SQL Optimizer', 'UI Designer')..." required />
+      <input type="text" id="quickRoleInput" placeholder="New agent role in active project..." required />
       <select id="quickEngineSelect"></select>
       <button type="submit" class="primary" id="quickSpawnBtn">Spawn</button>
       <button type="button" id="closeQuickSpawnBtn">Cancel</button>
     </form>
 
     <div class="telemetry-bar">
-      <span>Agents: <b id="agentCountBadge">1</b></span>
+      <span>Project Agents: <b id="agentCountBadge">1</b></span>
       <span>Window: <b id="ctxCount">0/6</b></span>
       <span>Tokens: <b id="tokenCounter">0</b></span>
       <div style="display:flex; gap:4px;">
@@ -516,13 +658,17 @@
       </div>
     </div>
 
-    <!-- Per-Agent Engine (Gemini / Groq) & Browser Voice Bar -->
+    <!-- Per-Agent Project Assignment, Engine & Browser Voice Bar -->
     <div class="agent-config-bar">
+      <label for="agentProjectSelect">🗂 Proj:</label>
+      <select id="agentProjectSelect" title="Move this agent to another project"></select>
+      <button type="button" id="cloneAgentBtn" style="padding: 2px 6px; font-size: 0.68rem;" title="Duplicate this specialist into the current project">⧉ Clone</button>
+
       <label for="agentEngineSelect">🧠 Engine:</label>
-      <select id="agentEngineSelect" title="Assign Gemini or Groq LPU model to this specific agent"></select>
+      <select id="agentEngineSelect" title="Assign Gemini or Groq LPU model"></select>
 
       <label for="agentVoiceSelect">🎙️ Voice:</label>
-      <select id="agentVoiceSelect" title="Local OS voice (0 tokens)">
+      <select id="agentVoiceSelect" title="Local OS voice">
         <option value="">Auto</option>
       </select>
       <span class="voice-slider-group">
@@ -535,7 +681,7 @@
     </div>
 
     <form class="task-bar" id="taskForm">
-      <input type="text" id="taskInput" placeholder="Assign task (Lead favors Gemini, and dynamically spawns Groq specialists when faster/more efficient)..." required />
+      <input type="text" id="taskInput" placeholder="Assign task (e.g., 'Inspect repo, fix bug in app.js, and request permission to push & test')..." required />
       <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign</button>
     </form>
 
@@ -543,7 +689,7 @@
     <div class="mention-popup" id="mentionPopup"></div>
 
     <form class="chat-input-area" id="chatForm">
-      <textarea id="chatInput" placeholder="Message active agent, '@AgentName', or delegate a complex task..." required></textarea>
+      <textarea id="chatInput" placeholder="Message active agent, '@AgentName', or ask to inspect/fix your GitHub repo..." required></textarea>
       <button type="submit" class="primary" id="sendBtn">Send</button>
     </form>
   </section>
@@ -563,13 +709,14 @@
   import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
   // ==========================================
-  // 1. MULTI-PROVIDER STATE & CATALOGS
+  // 1. MULTI-PROJECT, MULTI-PROVIDER & GITHUB STATE
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v8';
+  const STORAGE_KEY = 'gemini_foundry_agents_v9';
   const GROQ_BASE = 'https://api.groq.com/openai/v1';
+  const GH_BASE = 'https://api.github.com';
   const GROQ_NON_CHAT_KEYWORDS = ['whisper', 'orpheus', 'guard', 'safeguard', 'tts', 'embed'];
   const MAX_HISTORY_TURNS = 6;
-  const MAX_DELEGATION_HOPS = 2;
+  const MAX_DELEGATION_HOPS = 3;
 
   const ARCHETYPE_VOICE_PROFILES = {
     architect: { pitch: 0.95, rate: 1.04 },
@@ -592,12 +739,17 @@
     'llama-3.1-8b-instant'
   ];
 
+  const DEFAULT_PROJECTS = [
+    { id: 'proj-default', name: 'Core Systems Workspace', repo: '', branch: 'main' }
+  ];
+
   const DEFAULT_AGENTS = [
     {
       id: 'agent-default-1',
+      projectId: 'proj-default',
       name: 'Architect Prime',
       role: 'Lead System Architect',
-      specialty: 'Orchestration, modular design, multi-provider routing & APIs',
+      specialty: 'Orchestration, GitHub repo inspection, bug fixes & multi-provider routing',
       archetype: 'architect',
       provider: 'gemini',
       model: 'gemini-3.5-flash-lite',
@@ -609,21 +761,27 @@
       voiceRate: 1.04,
       sleeping: false,
       status: 'IDLE',
-      systemPrompt: 'You are Architect Prime, the Lead System Architect. You coordinate specialist agents, defaulting to Gemini for architecture, multi-file systems, and deep synthesis while selectively routing fast boilerplate coding, regex/JSON/SQL parsing, or unit-test sub-tasks to Groq LPU specialists when available.',
+      systemPrompt: 'You are Architect Prime, the Lead System Architect. You coordinate specialist agents per project, inspect GitHub repositories, diagnose and fix bugs, and propose file commits or GitHub Actions test runs that require explicit human permission before execution.',
       history: [
-        { role: 'model', text: 'Architect Prime online. Enter your Gemini and/or Groq API keys above and probe models. By default I favor Gemini for architecture and synthesis, and selectively recruit Groq LPU specialists when ultra-fast code or data parsing is more efficient.' }
+        { role: 'model', text: 'Architect Prime online. Create separate Projects above, bind a GitHub repo (owner/repo), and enter your API keys. Agents can read your repo freely, and will always ask your explicit permission before uploading files or triggering GitHub Actions tests.' }
       ]
     }
   ];
 
   function loadSavedState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gemini_foundry_agents_v7');
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gemini_foundry_agents_v8');
       if (raw) {
         const parsed = JSON.parse(raw);
+        const projects = Array.isArray(parsed.projects) && parsed.projects.length > 0
+          ? parsed.projects
+          : structuredClone(DEFAULT_PROJECTS);
+        const validProjIds = new Set(projects.map(p => p.id));
+
         if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
           parsed.agents.forEach(a => {
             a.status = a.sleeping ? 'SLEEPING' : 'IDLE';
+            a.projectId = validProjIds.has(a.projectId) ? a.projectId : projects[0].id;
             a.provider = a.provider || 'gemini';
             a.model = a.model || (a.provider === 'groq' ? DEFAULT_GROQ_MODELS[0] : DEFAULT_GEMINI_MODELS[0]);
             const def = ARCHETYPE_VOICE_PROFILES[a.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
@@ -632,6 +790,8 @@
             if (typeof a.voiceRate !== 'number') a.voiceRate = def.rate;
           });
           return {
+            projects,
+            activeProjectId: parsed.activeProjectId || projects[0].id,
             agents: parsed.agents,
             activeAgentId: parsed.activeAgentId || parsed.agents[0].id,
             totalTokens: parsed.totalTokens || 0,
@@ -644,6 +804,8 @@
       console.warn('Restore failed:', e);
     }
     return {
+      projects: structuredClone(DEFAULT_PROJECTS),
+      activeProjectId: DEFAULT_PROJECTS[0].id,
       agents: structuredClone(DEFAULT_AGENTS),
       activeAgentId: DEFAULT_AGENTS[0].id,
       totalTokens: 0,
@@ -656,8 +818,12 @@
   const state = {
     geminiKey: '',
     groqKey: '',
+    githubToken: '',
+    ghRepos: [],
     geminiModels: restored.geminiModels,
     groqModels: restored.groqModels,
+    projects: restored.projects,
+    activeProjectId: restored.activeProjectId,
     totalTokens: restored.totalTokens,
     activeAgentId: restored.activeAgentId,
     voiceEnabled: true,
@@ -676,6 +842,8 @@
         status: a.sleeping ? 'SLEEPING' : 'IDLE'
       }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        projects: state.projects,
+        activeProjectId: state.activeProjectId,
         agents: serializable,
         activeAgentId: state.activeAgentId,
         totalTokens: state.totalTokens,
@@ -683,8 +851,9 @@
         groqModels: state.groqModels
       }));
       if (saveStatusEl) {
-        const sbTag = state.sandboxHandle ? ` • Sandbox: ${state.sandboxHandle.name}` : '';
-        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${sbTag}`;
+        const proj = getActiveProject();
+        const repoTag = proj?.repo ? ` • GH: ${proj.repo}` : '';
+        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${repoTag}`;
       }
     } catch (e) {}
   }
@@ -692,6 +861,7 @@
   // API Key Storage (sessionStorage default, optional localStorage persistence)
   const geminiKeyInput = document.getElementById('geminiKeyInput');
   const groqKeyInput = document.getElementById('groqKeyInput');
+  const githubTokenInput = document.getElementById('githubTokenInput');
   const persistKeyChk = document.getElementById('persistKeyChk');
 
   (function restoreKeys() {
@@ -699,32 +869,327 @@
     const gSession = sessionStorage.getItem('gemini_foundry_key');
     const qLocal = localStorage.getItem('groq_api_key');
     const qSession = sessionStorage.getItem('groq_api_key');
+    const ghLocal = localStorage.getItem('github_foundry_pat');
+    const ghSession = sessionStorage.getItem('github_foundry_pat');
 
-    if (gLocal || qLocal) persistKeyChk.checked = true;
+    if (gLocal || qLocal || ghLocal) persistKeyChk.checked = true;
     state.geminiKey = gLocal || gSession || '';
     state.groqKey = qLocal || qSession || '';
+    state.githubToken = ghLocal || ghSession || '';
+
     geminiKeyInput.value = state.geminiKey;
     groqKeyInput.value = state.groqKey;
+    githubTokenInput.value = state.githubToken;
   })();
 
   function syncApiKeys() {
     state.geminiKey = geminiKeyInput.value.trim();
     state.groqKey = groqKeyInput.value.trim();
+    state.githubToken = githubTokenInput.value.trim();
 
-    sessionStorage.removeItem('gemini_foundry_key');
-    localStorage.removeItem('gemini_foundry_key');
-    sessionStorage.removeItem('groq_api_key');
-    localStorage.removeItem('groq_api_key');
+    ['gemini_foundry_key', 'groq_api_key', 'github_foundry_pat'].forEach(k => {
+      sessionStorage.removeItem(k);
+      localStorage.removeItem(k);
+    });
 
     const targetStore = persistKeyChk.checked ? localStorage : sessionStorage;
     if (state.geminiKey) targetStore.setItem('gemini_foundry_key', state.geminiKey);
     if (state.groqKey) targetStore.setItem('groq_api_key', state.groqKey);
+    if (state.githubToken) targetStore.setItem('github_foundry_pat', state.githubToken);
   }
   geminiKeyInput.addEventListener('input', syncApiKeys);
   groqKeyInput.addEventListener('input', syncApiKeys);
+  githubTokenInput.addEventListener('input', syncApiKeys);
   persistKeyChk.addEventListener('change', syncApiKeys);
 
-  // Populate Engine Selectors (Agent Bar + Spawn Bars)
+  // ==========================================
+  // 2. PROJECT WORKSPACE MANAGEMENT & AGENT SWAPPING
+  // ==========================================
+  const projectSelect = document.getElementById('projectSelect');
+  const agentProjectSelect = document.getElementById('agentProjectSelect');
+  const projectRepoInput = document.getElementById('projectRepoInput');
+  const projectBranchInput = document.getElementById('projectBranchInput');
+
+  function getActiveProject() {
+    if (state.activeProjectId === 'ALL') return null;
+    return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+  }
+
+  function getVisibleAgents() {
+    if (state.activeProjectId === 'ALL') return state.agents;
+    const filtered = state.agents.filter(a => a.projectId === state.activeProjectId);
+    return filtered.length > 0 ? filtered : [];
+  }
+
+  function renderProjectSelectors() {
+    projectSelect.innerHTML = '';
+    state.projects.forEach(p => {
+      const count = state.agents.filter(a => a.projectId === p.id).length;
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.name} (${count})`;
+      projectSelect.appendChild(opt);
+    });
+    const allOpt = document.createElement('option');
+    allOpt.value = 'ALL';
+    allOpt.textContent = `🌐 All Projects (${state.agents.length})`;
+    projectSelect.appendChild(allOpt);
+    projectSelect.value = state.activeProjectId;
+
+    // Populate per-agent reassignment dropdown
+    agentProjectSelect.innerHTML = '';
+    state.projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      agentProjectSelect.appendChild(opt);
+    });
+    const active = getActiveAgent();
+    if (active) agentProjectSelect.value = active.projectId;
+
+    const proj = getActiveProject();
+    if (proj) {
+      projectRepoInput.disabled = false;
+      projectBranchInput.disabled = false;
+      projectRepoInput.value = proj.repo || '';
+      projectBranchInput.value = proj.branch || 'main';
+    } else {
+      projectRepoInput.value = '';
+      projectRepoInput.disabled = true;
+      projectBranchInput.disabled = true;
+    }
+  }
+
+  function switchProject(projectId) {
+    state.activeProjectId = projectId;
+    renderProjectSelectors();
+    const visible = getVisibleAgents();
+    if (visible.length > 0 && !visible.some(a => a.id === state.activeAgentId)) {
+      switchAgent(visible[0].id);
+    } else {
+      renderTabs();
+      renderRoster();
+      syncStageRigs();
+      persistAgents();
+    }
+  }
+
+  projectSelect.addEventListener('change', () => switchProject(projectSelect.value));
+
+  document.getElementById('newProjectBtn').addEventListener('click', () => {
+    const name = prompt('New Project Name (e.g., "Spaceflight Simulator" or "QA Automation"):');
+    if (!name || !name.trim()) return;
+    const repo = prompt('Optional GitHub Repository (owner/repo):', '') || '';
+    const newProj = {
+      id: 'proj-' + Date.now(),
+      name: name.trim(),
+      repo: repo.trim(),
+      branch: 'main'
+    };
+    state.projects.push(newProj);
+    state.activeProjectId = newProj.id;
+    persistAgents();
+    renderProjectSelectors();
+    renderTabs();
+    renderRoster();
+    syncStageRigs();
+  });
+
+  document.getElementById('deleteProjectBtn').addEventListener('click', () => {
+    if (state.activeProjectId === 'ALL' || state.projects.length <= 1) {
+      alert('Cannot delete the last remaining project.');
+      return;
+    }
+    const proj = getActiveProject();
+    if (!confirm(`Delete project "${proj.name}"? Its agents will be moved to "${state.projects[0].name}".`)) return;
+    const fallbackId = state.projects.find(p => p.id !== proj.id).id;
+    state.agents.forEach(a => { if (a.projectId === proj.id) a.projectId = fallbackId; });
+    state.projects = state.projects.filter(p => p.id !== proj.id);
+    switchProject(fallbackId);
+  });
+
+  document.getElementById('saveProjectRepoBtn').addEventListener('click', () => {
+    const proj = getActiveProject();
+    if (!proj) return;
+    proj.repo = projectRepoInput.value.trim();
+    proj.branch = projectBranchInput.value.trim() || 'main';
+    persistAgents();
+    addSystemNote(`Bound project "${proj.name}" to GitHub repo "${proj.repo || 'none'}" (branch: ${proj.branch}).`);
+  });
+
+  // Move active agent to another project
+  agentProjectSelect.addEventListener('change', () => {
+    const agent = getActiveAgent();
+    const targetProj = state.projects.find(p => p.id === agentProjectSelect.value);
+    if (!agent || !targetProj) return;
+    agent.projectId = targetProj.id;
+    persistAgents();
+    renderProjectSelectors();
+    if (state.activeProjectId !== 'ALL' && state.activeProjectId !== targetProj.id) {
+      switchProject(targetProj.id);
+    } else {
+      renderTabs();
+      renderRoster();
+      syncStageRigs();
+    }
+    addSystemNote(`Moved ${agent.name} to project "${targetProj.name}".`);
+  });
+
+  // Clone active agent into current project
+  document.getElementById('cloneAgentBtn').addEventListener('click', () => {
+    const src = getActiveAgent();
+    if (!src) return;
+    const targetProjId = state.activeProjectId === 'ALL' ? src.projectId : state.activeProjectId;
+    const clone = {
+      ...structuredClone(src),
+      id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      projectId: targetProjId,
+      name: `${src.name} II`,
+      status: 'IDLE',
+      sleeping: false,
+      history: [{ role: 'model', text: `${src.name} II cloned into this project workspace.` }]
+    };
+    state.agents.push(clone);
+    persistAgents();
+    renderProjectSelectors();
+    switchAgent(clone.id);
+  });
+
+  // ==========================================
+  // 3. GITHUB REST API & PERMISSION-GATED ACTIONS
+  // ==========================================
+  function ghHeaders() {
+    const h = {
+      'Accept': 'application/vnd.github+json',
+      'X-GitHub-Api-Version': '2022-11-28'
+    };
+    if (state.githubToken) h['Authorization'] = `Bearer ${state.githubToken}`;
+    return h;
+  }
+
+  document.getElementById('verifyGithubBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.githubToken) {
+      alert('Enter your GitHub Personal Access Token (PAT) first.');
+      return;
+    }
+    const btn = document.getElementById('verifyGithubBtn');
+    btn.disabled = true;
+    btn.textContent = 'Checking...';
+    try {
+      const userRes = await fetch(`${GH_BASE}/user`, { headers: ghHeaders() });
+      if (!userRes.ok) throw new Error(`GitHub Auth failed (${userRes.status})`);
+      const user = await userRes.json();
+
+      const reposRes = await fetch(`${GH_BASE}/user/repos?per_page=100&sort=updated`, { headers: ghHeaders() });
+      const repos = reposRes.ok ? await reposRes.json() : [];
+      state.ghRepos = repos.map(r => r.full_name);
+
+      const dl = document.getElementById('ghReposDatalist');
+      dl.innerHTML = '';
+      state.ghRepos.forEach(full => {
+        const opt = document.createElement('option');
+        opt.value = full;
+        dl.appendChild(opt);
+      });
+
+      addSystemNote(`GitHub connected as @${user.login} (${state.ghRepos.length} repositories accessible).`);
+    } catch (err) {
+      alert(`GitHub check failed: ${err.message}`);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'GitHub';
+    }
+  });
+
+  async function githubFetchTree(repo, branch = 'main') {
+    const res = await fetch(`${GH_BASE}/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers: ghHeaders() });
+    if (!res.ok) throw new Error(`GitHub Tree error (${res.status}) for ${repo}@${branch}`);
+    const data = await res.json();
+    return (data.tree || [])
+      .filter(item => item.type === 'blob')
+      .map(item => item.path)
+      .slice(0, 200)
+      .join('\n');
+  }
+
+  async function githubReadFile(repo, path, branch = 'main') {
+    const cleanPath = path.replace(/^\/+/, '');
+    const res = await fetch(`${GH_BASE}/repos/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
+    if (!res.ok) throw new Error(`GitHub Read error (${res.status}) for ${repo}/${cleanPath}`);
+    const data = await res.json();
+    if (!data.content) throw new Error('File is empty or binary.');
+    const binary = atob(data.content.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function githubCommitFile(repo, branch, path, message, rawContent) {
+    if (!state.githubToken) throw new Error('GitHub PAT is required to upload/commit files.');
+    const cleanPath = path.replace(/^\/+/, '');
+    const apiUrl = `${GH_BASE}/repos/${repo}/contents/${cleanPath}`;
+
+    // Check existing file SHA if updating
+    let existingSha = undefined;
+    const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
+    if (checkRes.ok) {
+      const existingData = await checkRes.json();
+      existingSha = existingData.sha;
+    }
+
+    // UTF-8 safe base64 encoding
+    const utf8Bytes = new TextEncoder().encode(rawContent);
+    let binary = '';
+    utf8Bytes.forEach(b => { binary += String.fromCharCode(b); });
+    const base64Content = btoa(binary);
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: message || `Update ${cleanPath} via Agent Foundry 3D`,
+        content: base64Content,
+        branch,
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+
+    if (!putRes.ok) {
+      const errJson = await putRes.json().catch(() => ({}));
+      throw new Error(`GitHub Commit failed (${putRes.status}): ${errJson.message || putRes.statusText}`);
+    }
+    const result = await putRes.json();
+    return result.commit?.sha?.slice(0, 7) || 'committed';
+  }
+
+  async function githubTriggerAndCheckWorkflow(repo, workflowFile, branch = 'main') {
+    if (!state.githubToken) throw new Error('GitHub PAT is required to trigger GitHub Actions.');
+    const dispatchUrl = `${GH_BASE}/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+    const res = await fetch(dispatchUrl, {
+      method: 'POST',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: branch })
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(`Workflow dispatch failed (${res.status}): ${errJson.message || res.statusText}`);
+    }
+    // Wait briefly and fetch latest run status
+    await new Promise(r => setTimeout(r, 2500));
+    const runsRes = await fetch(`${GH_BASE}/repos/${repo}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`, { headers: ghHeaders() });
+    if (runsRes.ok) {
+      const runsData = await runsRes.json();
+      const latest = runsData.workflow_runs?.[0];
+      if (latest) {
+        return `Workflow "${workflowFile}" triggered on ${branch} -> Status: ${latest.status} (${latest.conclusion || 'running'}) | URL: ${latest.html_url}`;
+      }
+    }
+    return `Workflow "${workflowFile}" dispatched on ${repo}@${branch}.`;
+  }
+
+  // ==========================================
+  // 4. ENGINE DROPDOWNS & MODEL DISCOVERY (GEMINI + GROQ)
+  // ==========================================
   const agentEngineSelect = document.getElementById('agentEngineSelect');
   const spawnEngineSelect = document.getElementById('spawnEngineSelect');
   const quickEngineSelect = document.getElementById('quickEngineSelect');
@@ -734,16 +1199,12 @@
       let html = includeAuto ? `<option value="auto">Engine: Auto (Smart Route)</option>` : '';
       if (state.geminiModels.length > 0) {
         html += `<optgroup label="Google Gemini">`;
-        state.geminiModels.forEach(m => {
-          html += `<option value="gemini:${m}">Gemini • ${m}</option>`;
-        });
+        state.geminiModels.forEach(m => { html += `<option value="gemini:${m}">Gemini • ${m}</option>`; });
         html += `</optgroup>`;
       }
       if (state.groqModels.length > 0) {
         html += `<optgroup label="Groq LPU (Ultra-Fast)">`;
-        state.groqModels.forEach(m => {
-          html += `<option value="groq:${m}">Groq • ${m}</option>`;
-        });
+        state.groqModels.forEach(m => { html += `<option value="groq:${m}">Groq • ${m}</option>`; });
         html += `</optgroup>`;
       }
       return html;
@@ -777,19 +1238,11 @@
     addSystemNote(`${agent.name} switched engine to ${agent.provider.toUpperCase()} (${agent.model}).`);
   });
 
-  // ==========================================
-  // 2. DYNAMIC MODEL DISCOVERY (GEMINI + GROQ)
-  // ==========================================
   document.getElementById('fetchGeminiBtn').addEventListener('click', async () => {
     syncApiKeys();
-    if (!state.geminiKey) {
-      alert('Enter your Gemini API key first.');
-      return;
-    }
+    if (!state.geminiKey) { alert('Enter your Gemini API key first.'); return; }
     const btn = document.getElementById('fetchGeminiBtn');
-    btn.disabled = true;
-    btn.textContent = 'Probing...';
-
+    btn.disabled = true; btn.textContent = '...';
     try {
       const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.geminiKey)}`);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -807,86 +1260,50 @@
         state.geminiModels = valid;
         rebuildEngineDropdowns();
         persistAgents();
-        addSystemNote(`Gemini discovery complete: ${valid.length} active models loaded (${valid[0]} prioritized).`);
+        addSystemNote(`Gemini discovery complete: ${valid.length} models loaded (${valid[0]} prioritized).`);
       }
-    } catch (err) {
-      alert(`Gemini model check failed: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Gemini Models';
-    }
+    } catch (err) { alert(`Gemini check failed: ${err.message}`); }
+    finally { btn.disabled = false; btn.textContent = 'Gemini'; }
   });
 
   document.getElementById('fetchGroqBtn').addEventListener('click', async () => {
     syncApiKeys();
-    if (!state.groqKey) {
-      alert('Enter your Groq API key (gsk_...) first.');
-      return;
-    }
+    if (!state.groqKey) { alert('Enter your Groq API key first.'); return; }
     const btn = document.getElementById('fetchGroqBtn');
-    btn.disabled = true;
-    btn.textContent = 'Probing Groq...';
-
-    const headers = {
-      'Authorization': `Bearer ${state.groqKey}`,
-      'Content-Type': 'application/json'
-    };
-
+    btn.disabled = true; btn.textContent = '...';
+    const headers = { 'Authorization': `Bearer ${state.groqKey}`, 'Content-Type': 'application/json' };
     try {
       const res = await fetch(`${GROQ_BASE}/models`, { headers });
-      if (!res.ok) {
-        const errData = await res.json().catch(() => ({}));
-        throw new Error(errData.error?.message || `HTTP ${res.status}`);
-      }
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const { data } = await res.json();
-      const activeChatCandidates = (data || [])
-        .filter(m => m.active && !GROQ_NON_CHAT_KEYWORDS.some(k => m.id.toLowerCase().includes(k)));
-
+      const candidates = (data || []).filter(m => m.active && !GROQ_NON_CHAT_KEYWORDS.some(k => m.id.toLowerCase().includes(k)));
       const workingGroq = [];
-      for (const m of activeChatCandidates) {
+      for (const m of candidates) {
         try {
           const probe = await fetch(`${GROQ_BASE}/chat/completions`, {
-            method: "POST",
-            headers,
-            body: JSON.stringify({
-              model: m.id,
-              messages: [{ role: 'user', content: 'hi' }],
-              max_tokens: 1
-            })
+            method: 'POST', headers,
+            body: JSON.stringify({ model: m.id, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 })
           });
           if (probe.ok) workingGroq.push(m.id);
         } catch (_) {}
       }
-
       if (workingGroq.length > 0) {
-        const preferred = ['llama-3.3-70b-versatile', 'openai/gpt-oss-120b', 'qwen/qwen3-32b', 'llama-3.1-8b-instant'];
-        workingGroq.sort((a, b) => {
-          const ia = preferred.indexOf(a);
-          const ib = preferred.indexOf(b);
-          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-        });
         state.groqModels = workingGroq;
         rebuildEngineDropdowns();
         persistAgents();
-        addSystemNote(`Groq LPU discovery complete: ${workingGroq.length} working chat models verified (${workingGroq.join(', ')}).`);
-      } else {
-        alert('No accessible Groq chat models found for this key.');
+        addSystemNote(`Groq LPU discovery complete: ${workingGroq.length} working chat models verified.`);
       }
-    } catch (err) {
-      alert(`Groq model check failed: ${err.message}`);
-    } finally {
-      btn.disabled = false;
-      btn.textContent = 'Groq Models';
-    }
+    } catch (err) { alert(`Groq check failed: ${err.message}`); }
+    finally { btn.disabled = false; btn.textContent = 'Groq'; }
   });
 
   // ==========================================
-  // 3. SANDBOX FOLDER & ARTIFACT ENGINE
+  // 5. LOCAL SANDBOX & ARTIFACT ENGINE
   // ==========================================
   const mountSandboxBtn = document.getElementById('mountSandboxBtn');
   mountSandboxBtn.addEventListener('click', async () => {
     if (!('showDirectoryPicker' in window)) {
-      alert('Direct folder mounting is not supported in this browser. Agents will still generate downloadable files, ZIPs, and PDFs directly in chat.');
+      alert('Direct folder mounting is not supported in this browser. Agents still generate downloadable files, ZIPs, and PDFs.');
       return;
     }
     try {
@@ -894,10 +1311,8 @@
       mountSandboxBtn.textContent = `📁 ${state.sandboxHandle.name}`;
       mountSandboxBtn.classList.add('sandbox-mounted');
       persistAgents();
-      addSystemNote(`Mounted sandbox folder "${state.sandboxHandle.name}".`);
-    } catch (err) {
-      if (err.name !== 'AbortError') alert(`Sandbox mount failed: ${err.message}`);
-    }
+      addSystemNote(`Mounted local sandbox folder "${state.sandboxHandle.name}".`);
+    } catch (err) { if (err.name !== 'AbortError') alert(`Mount failed: ${err.message}`); }
   });
 
   function sanitizeSandboxParts(relativePath) {
@@ -907,7 +1322,7 @@
   async function writeToSandbox(relativePath, data) {
     if (!state.sandboxHandle) return false;
     const parts = sanitizeSandboxParts(relativePath);
-    if (parts.length === 0) throw new Error('Invalid path.');
+    if (!parts.length) throw new Error('Invalid path.');
     const fileName = parts.pop();
     let dir = state.sandboxHandle;
     for (const folder of parts) dir = await dir.getDirectoryHandle(folder, { create: true });
@@ -919,7 +1334,7 @@
   }
 
   async function readFromSandbox(relativePath) {
-    if (!state.sandboxHandle) throw new Error('No sandbox folder mounted.');
+    if (!state.sandboxHandle) throw new Error('No local sandbox folder mounted.');
     const parts = sanitizeSandboxParts(relativePath);
     const fileName = parts.pop();
     let dir = state.sandboxHandle;
@@ -933,11 +1348,9 @@
     const margin = 48;
     const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
     const pageHeight = doc.internal.pageSize.getHeight();
-    doc.setFont('helvetica', 'bold');
-    doc.setFontSize(16);
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
     doc.text(title.replace(/\.pdf$/i, ''), margin, 56);
-    doc.setFont('helvetica', 'normal');
-    doc.setFontSize(10.5);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
     let y = 86;
     for (const line of doc.splitTextToSize(bodyText.trim(), maxLineWidth)) {
       if (y > pageHeight - margin) { doc.addPage(); y = margin; }
@@ -950,11 +1363,8 @@
   function triggerBlobDownload(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 4000);
   }
 
@@ -969,9 +1379,7 @@
         const savedInSandbox = await writeToSandbox(filename, blob).catch(() => false);
         triggerBlobDownload(blob, filename);
         artifacts.push({ name: filename, type: 'PDF', savedInSandbox, blob });
-      } catch (err) {
-        artifacts.push({ name: filename, type: 'ERROR', error: err.message });
-      }
+      } catch (err) { artifacts.push({ name: filename, type: 'ERROR', error: err.message }); }
       cleanedText = cleanedText.replace(match[0], `\n📄 [Generated PDF: ${filename}]\n`);
     }
 
@@ -985,8 +1393,7 @@
           const cleanRel = sanitizeSandboxParts(sections[i].trim()).join('/');
           const content = (sections[i + 1] || '').replace(/^\r?\n/, '');
           if (cleanRel) {
-            zip.file(cleanRel, content);
-            count++;
+            zip.file(cleanRel, content); count++;
             if (state.sandboxHandle) await writeToSandbox(cleanRel, content).catch(() => {});
           }
         }
@@ -995,9 +1402,7 @@
         const savedInSandbox = await writeToSandbox(zipName, blob).catch(() => false);
         triggerBlobDownload(blob, zipName);
         artifacts.push({ name: `${zipName} (${count} files)`, downloadName: zipName, type: 'ZIP', savedInSandbox, blob });
-      } catch (err) {
-        artifacts.push({ name: zipName, type: 'ERROR', error: err.message });
-      }
+      } catch (err) { artifacts.push({ name: zipName, type: 'ERROR', error: err.message }); }
       cleanedText = cleanedText.replace(match[0], `\n📦 [Built System Archive: ${zipName}]\n`);
     }
 
@@ -1010,9 +1415,7 @@
         const savedInSandbox = await writeToSandbox(relPath, content).catch(() => false);
         if (!savedInSandbox) triggerBlobDownload(blob, baseName);
         artifacts.push({ name: relPath, downloadName: baseName, type: 'FILE', savedInSandbox, blob });
-      } catch (err) {
-        artifacts.push({ name: relPath, type: 'ERROR', error: err.message });
-      }
+      } catch (err) { artifacts.push({ name: relPath, type: 'ERROR', error: err.message }); }
       cleanedText = cleanedText.replace(match[0], `\n💾 [Created File: ${relPath}]\n`);
     }
 
@@ -1020,7 +1423,7 @@
   }
 
   // ==========================================
-  // 4. ZERO-COST BROWSER VOICE ENGINE
+  // 6. ZERO-COST BROWSER VOICE ENGINE
   // ==========================================
   const agentVoiceSelect = document.getElementById('agentVoiceSelect');
   const agentPitchSlider = document.getElementById('agentPitchSlider');
@@ -1034,8 +1437,7 @@
     agentVoiceSelect.innerHTML = '<option value="">Auto</option>';
     availableVoices.forEach(v => {
       const opt = document.createElement('option');
-      opt.value = v.name;
-      opt.textContent = `${v.name} (${v.lang})`;
+      opt.value = v.name; opt.textContent = `${v.name} (${v.lang})`;
       agentVoiceSelect.appendChild(opt);
     });
     agentVoiceSelect.value = cur;
@@ -1057,7 +1459,7 @@
   document.getElementById('testVoiceBtn').addEventListener('click', () => {
     const a = getActiveAgent();
     if (a.sleeping) wakeAgent(a);
-    speakText(`${a.name} online on ${a.provider}.`, a, true);
+    speakText(`${a.name} online.`, a, true);
   });
 
   function stopSpeaking() {
@@ -1073,8 +1475,8 @@
       return;
     }
     const spoken = text
-      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE):[\s\S]*?\]\]/g, '')
-      .replace(/\[\[(FILE|PDF|ZIP):[\s\S]*?\[\[\/\1\]\]/gi, ' File generated. ')
+      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE|GH_TREE|GH_READ|GH_TEST):[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(FILE|PDF|ZIP|GH_COMMIT):[\s\S]*?\[\[\/\1\]\]/gi, ' Action prepared. ')
       .replace(/```[\s\S]*?```/g, ' Code block. ')
       .replace(/[*#_~>\[\]`]/g, '')
       .replace(/\s+/g, ' ')
@@ -1112,13 +1514,13 @@
   const autoMeshBtn = document.getElementById('autoMeshBtn');
   autoMeshBtn.addEventListener('click', () => {
     state.agentMeshEnabled = !state.agentMeshEnabled;
-    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Auto-Mesh: ON' : '⛓️‍💥 Auto-Mesh: OFF';
+    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Mesh' : '⛓️‍💥 Solo';
     autoMeshBtn.classList.toggle('active-toggle', state.agentMeshEnabled);
   });
   document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
 
   // ==========================================
-  // 5. DUAL-PROVIDER ROUTING, BLUEPRINT & STREAMING
+  // 7. DUAL-PROVIDER ROUTING, BLUEPRINT & STREAMING
   // ==========================================
   const ARCHETYPE_DEFAULT_COLORS = {
     architect: { p: '#56b4f9', s: '#38f2ff' },
@@ -1130,7 +1532,7 @@
 
   function pickArchetypeFromText(txt) {
     const t = txt.toLowerCase();
-    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api|parser|regex|test)/.test(t)) return 'coder';
+    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api|parser|regex|test|bug|fix)/.test(t)) return 'coder';
     if (/(data|science|math|research|bio|astro|analy|qa|finan|pdf|report)/.test(t)) return 'analyst';
     if (/(art|write|design|music|story|creative|ui|ux|3d|brand)/.test(t)) return 'creative';
     if (/(sec|guard|medic|ops|audit|protect|cyber|defen)/.test(t)) return 'guardian';
@@ -1147,18 +1549,9 @@
       if (prov === 'gemini' && hasGemini) return { provider: 'gemini', model };
       if (prov === 'groq' && hasGroq) return { provider: 'groq', model };
     }
-
-    if (hasGroq && !hasGemini) {
-      return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
-    }
-    if (hasGemini && !hasGroq) {
-      return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
-    }
-
-    // Both keys active: favor Gemini by default, selectively route fast coding specialists to Groq
-    if (hasGroq && archetype === 'coder') {
-      return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
-    }
+    if (hasGroq && !hasGemini) return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
+    if (hasGemini && !hasGroq) return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
+    if (hasGroq && archetype === 'coder') return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
     return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
   }
 
@@ -1175,7 +1568,7 @@
         primaryColor: defaultPal.p,
         secondaryColor: defaultPal.s,
         symbolCount: 4,
-        systemPrompt: `You are an expert ${rolePrompt}. Build real files, ZIP systems, and PDFs when requested.`
+        systemPrompt: `You are an expert ${rolePrompt}. Inspect code carefully and prepare clean patches.`
       };
     }
 
@@ -1205,7 +1598,7 @@ Return ONLY valid JSON with keys:
     return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
   }
 
-  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true, engineOverride = 'auto' } = {}) {
+  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true, engineOverride = 'auto', projectId = null } = {}) {
     const bp = await generateAgentBlueprint(roleText);
     const archetype = ['coder', 'architect', 'analyst', 'creative', 'guardian'].includes(bp.archetype)
       ? bp.archetype
@@ -1213,10 +1606,12 @@ Return ONLY valid JSON with keys:
     const defaultPal = ARCHETYPE_DEFAULT_COLORS[archetype];
     const voiceDef = ARCHETYPE_VOICE_PROFILES[archetype] || ARCHETYPE_VOICE_PROFILES.architect;
     const engine = resolveDefaultEngine(engineOverride, archetype);
+    const targetProjectId = projectId || (state.activeProjectId === 'ALL' ? state.projects[0].id : state.activeProjectId);
 
     const greeting = `${bp.name} online [${engine.provider.toUpperCase()}: ${engine.model}]. Ready for ${bp.role} tasks.`;
     const newAgent = {
       id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      projectId: targetProjectId,
       name: bp.name || 'Specialist',
       role: bp.role || roleText,
       specialty: bp.specialty || roleText,
@@ -1237,6 +1632,7 @@ Return ONLY valid JSON with keys:
 
     state.agents.push(newAgent);
     persistAgents();
+    renderProjectSelectors();
     renderTabs();
     renderRoster();
     syncStageRigs();
@@ -1249,52 +1645,63 @@ Return ONLY valid JSON with keys:
   }
 
   function buildRosterSystemInstruction(agent) {
-    const peers = state.agents.filter(a => a.id !== agent.id);
-    const sandboxStatus = state.sandboxHandle
-      ? `MOUNTED ("${state.sandboxHandle.name}")`
-      : `BROWSER DOWNLOAD MODE`;
+    const agentProject = state.projects.find(p => p.id === agent.projectId) || state.projects[0];
+    const projectPeers = state.agents.filter(a => a.id !== agent.id && a.projectId === agent.projectId);
+    const repoContext = agentProject?.repo
+      ? `Bound GitHub Repo: "${agentProject.repo}" (default branch: "${agentProject.branch || 'main'}")`
+      : `No GitHub repo bound yet (you can still query any owner/repo if specified by the user)`;
 
-    let meshInstructions = `
+    let instructions = `
 
-[SANDBOXED FILE, PDF & SYSTEM EXECUTION]
-Sandbox: ${sandboxStatus}
-To output real files, emit:
+[PROJECT & GITHUB INTEGRATION (PERMISSION-GATED)]
+Active Project: "${agentProject?.name || 'Default'}"
+${repoContext}
+
+Read-Only GitHub Inspection (runs immediately to help you inspect & debug code):
+- List repository files: [[GH_TREE: owner/repo | branch]]
+- Read a file from GitHub: [[GH_READ: owner/repo | path/to/file.ext | branch]]
+
+Permission-Gated GitHub Actions (MUST be approved by the user in chat before running):
+- Upload / Commit a new or fixed file to GitHub:
+[[GH_COMMIT: owner/repo | branch | path/to/file.ext | concise commit message]]
+...full updated file contents...
+[[/GH_COMMIT]]
+
+- Trigger a GitHub Actions CI/Test workflow:
+[[GH_TEST: owner/repo | workflow_filename.yml | branch]]
+
+Local Download / Folder Artifacts:
 - [[FILE: path/filename.ext]] ...contents... [[/FILE]]
 - [[PDF: report.pdf]] ...clean report text... [[/PDF]]
-- [[ZIP: project.zip]] === index.html === ...contents... [[/ZIP]]
-- [[READ_FILE: path/filename.ext]]`;
+- [[ZIP: project.zip]] === index.html === ...contents... [[/ZIP]]`;
 
     if (state.agentMeshEnabled) {
-      const peerList = peers.length > 0
-        ? peers.map(p => `- "${p.name}" (${p.role} on ${p.provider}:${p.model})`).join('\n')
-        : '(None yet)';
+      const peerList = projectPeers.length > 0
+        ? projectPeers.map(p => `- "${p.name}" (${p.role} on ${p.provider}:${p.model})`).join('\n')
+        : '(None in this project yet)';
 
       const geminiList = state.geminiKey ? state.geminiModels.slice(0, 3).map(m => `gemini:${m}`).join(', ') : 'unavailable';
       const groqList = state.groqKey ? state.groqModels.slice(0, 3).map(m => `groq:${m}`).join(', ') : 'unavailable';
 
-      meshInstructions += `
+      instructions += `
 
-[AUTONOMOUS MULTI-PROVIDER ROUTING (GEMINI vs GROQ)]
-Active engines:
-- Google Gemini: ${geminiList}
-- Groq LPU: ${groqList}
-
-Existing peer agents:
+[PROJECT AGENT MESH & ENGINE ROUTING]
+Active engines: Gemini (${geminiList}) | Groq LPU (${groqList})
+Project teammates:
 ${peerList}
 
-Routing policy when spawning a new specialist:
-- Prefer Google Gemini by default for architecture, multi-file systems, PDFs, deep reasoning, and creative/UI design.
-- Choose Groq LPU when both keys are available and the sub-task is pure boilerplate code, regex/SQL/JSON transformation, unit tests, or high-speed algorithmic parsing where LPU latency is more efficient.
-- If only one provider is available, always use that provider.
+Routing policy:
+- Prefer Google Gemini by default for architecture, multi-file debugging, and synthesis.
+- Select Groq LPU when both keys are available and a sub-task is fast boilerplate coding, regex/JSON/SQL transformation, or unit test generation.
 
-1. Delegate to an existing peer:
+1. Delegate to a project teammate:
 [[DELEGATE: ExactPeerName | concise task]]
 
-2. Spawn a new specialist with your chosen engine and a 4-word reason:
+2. Spawn a new specialist inside this project:
 [[SPAWN: Role Title | provider:model | short reason | concise task]]`;
     }
 
-    return `${agent.systemPrompt} Be direct, structured, and produce complete working artifacts when requested.${meshInstructions}`;
+    return `${agent.systemPrompt} Be direct, structured, and inspect existing GitHub files before proposing fixes.${instructions}`;
   }
 
   async function streamAgentReply(agent, onChunk) {
@@ -1304,50 +1711,28 @@ Routing policy when spawning a new specialist:
       .slice(-MAX_HISTORY_TURNS);
 
     if (agent.provider === 'groq') {
-      if (!state.groqKey) {
-        throw new Error('Missing Groq API key. Enter your Groq key (gsk_...) in the top bar or switch this agent to Gemini.');
-      }
-
+      if (!state.groqKey) throw new Error('Missing Groq API key. Enter your Groq key above or switch this agent to Gemini.');
       const messages = [
         { role: 'system', content: systemText },
-        ...trimmedHistory.map(m => ({
-          role: m.role === 'model' ? 'assistant' : 'user',
-          content: m.text
-        }))
+        ...trimmedHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
       ];
-
       const res = await fetch(`${GROQ_BASE}/chat/completions`, {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${state.groqKey}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          model: agent.model,
-          messages,
-          temperature: 0.5,
-          stream: true
-        })
+        headers: { 'Authorization': `Bearer ${state.groqKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: agent.model, messages, temperature: 0.45, stream: true })
       });
-
       if (!res.ok) {
         const errData = await res.json().catch(() => ({}));
         throw new Error(`Groq Error ${res.status}: ${errData.error?.message || res.statusText}`);
       }
-
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
-      let buffer = '';
-      let fullText = '';
-      let confirmedModel = agent.model;
-
+      let buffer = '', fullText = '', confirmedModel = agent.model;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
+        const lines = buffer.split('\n'); buffer = lines.pop() || '';
         for (const line of lines) {
           if (!line.startsWith('data: ')) continue;
           const payloadStr = line.slice(6).trim();
@@ -1356,24 +1741,16 @@ Routing policy when spawning a new specialist:
             const parsed = JSON.parse(payloadStr);
             if (parsed.model) confirmedModel = parsed.model;
             const delta = parsed.choices?.[0]?.delta?.content || '';
-            if (delta) {
-              fullText += delta;
-              onChunk(delta, fullText);
-            }
+            if (delta) { fullText += delta; onChunk(delta, fullText); }
             const usage = parsed.x_groq?.usage || parsed.usage;
-            if (usage?.total_tokens) {
-              state.totalTokens += usage.total_tokens;
-            }
+            if (usage?.total_tokens) state.totalTokens += usage.total_tokens;
           } catch (_) {}
         }
       }
       return { fullText, confirmedModel: `groq:${confirmedModel}` };
     }
 
-    if (!state.geminiKey) {
-      throw new Error('Missing Gemini API key. Enter your Gemini key in the top bar or switch this agent to Groq.');
-    }
-
+    if (!state.geminiKey) throw new Error('Missing Gemini API key. Enter your Gemini key above or switch this agent to Groq.');
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${agent.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.geminiKey)}`;
     const res = await fetch(url, {
       method: 'POST',
@@ -1381,26 +1758,19 @@ Routing policy when spawning a new specialist:
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemText }] },
         contents: trimmedHistory.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
-        generationConfig: { temperature: 0.5, maxOutputTokens: 8192 }
+        generationConfig: { temperature: 0.45, maxOutputTokens: 8192 }
       })
     });
-
-    if (!res.ok) {
-      throw new Error(`Gemini Error ${res.status}: ${await res.text()}`);
-    }
+    if (!res.ok) throw new Error(`Gemini Error ${res.status}: ${await res.text()}`);
 
     const reader = res.body.getReader();
     const decoder = new TextDecoder();
-    let buffer = '';
-    let fullText = '';
-
+    let buffer = '', fullText = '';
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
       buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split('\n');
-      buffer = lines.pop() || '';
-
+      const lines = buffer.split('\n'); buffer = lines.pop() || '';
       for (const line of lines) {
         if (!line.startsWith('data: ')) continue;
         const jsonStr = line.slice(6).trim();
@@ -1408,36 +1778,32 @@ Routing policy when spawning a new specialist:
         try {
           const parsed = JSON.parse(jsonStr);
           const chunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
-          if (chunk) {
-            fullText += chunk;
-            onChunk(chunk, fullText);
-          }
-          if (parsed.usageMetadata?.totalTokenCount) {
-            state.totalTokens += parsed.usageMetadata.totalTokenCount;
-          }
+          if (chunk) { fullText += chunk; onChunk(chunk, fullText); }
+          if (parsed.usageMetadata?.totalTokenCount) state.totalTokens += parsed.usageMetadata.totalTokenCount;
         } catch (_) {}
       }
     }
     return { fullText, confirmedModel: `gemini:${agent.model}` };
   }
 
-  function findAgentByQuery(nameQuery) {
+  function findAgentByQuery(nameQuery, projectId = null) {
     const q = nameQuery.trim().toLowerCase();
+    const pool = projectId ? state.agents.filter(a => a.projectId === projectId) : state.agents;
     return (
-      state.agents.find(a => a.name.toLowerCase() === q) ||
-      state.agents.find(a => a.name.toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, '')) ||
-      state.agents.find(a => a.name.toLowerCase().includes(q)) ||
-      state.agents.find(a => a.role.toLowerCase().includes(q))
+      pool.find(a => a.name.toLowerCase() === q) ||
+      pool.find(a => a.name.toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, '')) ||
+      pool.find(a => a.name.toLowerCase().includes(q)) ||
+      pool.find(a => a.role.toLowerCase().includes(q))
     );
   }
 
   // ==========================================
-  // 6. ROLE-CUSTOMIZED CYBERNETIC 3D STAGE
+  // 8. 3D AMPHITHEATER STAGE & ZOOM CONTROLS
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
-  camera.position.set(0, 0.85, 5.6);
+  const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
+  camera.position.set(0, 1.05, 6.2);
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setSize(container.clientWidth, container.clientHeight);
@@ -1448,23 +1814,57 @@ Routing policy when spawning a new specialist:
 
   const controls = new OrbitControls(camera, renderer.domElement);
   controls.enableDamping = true;
-  controls.enablePan = false;
-  controls.minDistance = 3.2;
-  controls.maxDistance = 11;
+  controls.enablePan = true;
+  controls.minDistance = 2.2;
+  controls.maxDistance = 38;
   controls.target.set(0, 0.05, 0);
+
+  // Smooth Camera Zoom & Fit-All Framing
+  let desiredCameraPos = null;
+  let desiredControlsTarget = null;
+
+  function zoomCameraByFactor(factor) {
+    desiredCameraPos = null;
+    const offset = camera.position.clone().sub(controls.target);
+    const newLen = THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance);
+    offset.setLength(newLen);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+
+  function frameAllVisibleAgents() {
+    const visible = getVisibleAgents();
+    const count = Math.max(1, visible.length);
+    const tierCount = Math.ceil(Math.max(0, count - 1) / 5);
+    const targetZ = Math.min(34, 6.4 + tierCount * 3.8 + Math.min(count, 5) * 0.65);
+    const targetY = 1.1 + tierCount * 0.95;
+    desiredCameraPos = new THREE.Vector3(0, targetY, targetZ);
+    desiredControlsTarget = new THREE.Vector3(0, 0.2 + tierCount * 0.25, -tierCount * 0.8);
+  }
+
+  function focusActiveAgentCamera() {
+    desiredCameraPos = new THREE.Vector3(0, 0.95, 5.8);
+    desiredControlsTarget = new THREE.Vector3(0, 0.05, 0.25);
+  }
+
+  document.getElementById('zoomInBtn').addEventListener('click', () => zoomCameraByFactor(0.78));
+  document.getElementById('zoomOutBtn').addEventListener('click', () => zoomCameraByFactor(1.28));
+  document.getElementById('fitAllBtn').addEventListener('click', frameAllVisibleAgents);
+  document.getElementById('focusActiveBtn').addEventListener('click', focusActiveAgentCamera);
+  controls.addEventListener('start', () => { desiredCameraPos = null; desiredControlsTarget = null; });
 
   scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
   const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
   keyLight.position.set(3.5, 6, 5);
   scene.add(keyLight);
 
-  const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 16);
-  rimLight.position.set(0, 2.2, -2.5);
+  const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 24);
+  rimLight.position.set(0, 2.5, -2.5);
   scene.add(rimLight);
 
   const floorGroup = new THREE.Group();
   floorGroup.position.y = -1.65;
-  floorGroup.add(new THREE.GridHelper(18, 36, 0x2563eb, 0x0b1528));
+  floorGroup.add(new THREE.GridHelper(36, 54, 0x2563eb, 0x0b1528));
   scene.add(floorGroup);
 
   const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
@@ -1484,87 +1884,36 @@ Routing policy when spawning a new specialist:
 
   function createCircuitOverlayTexture(glowHex, archetype = 'architect') {
     const canvas = document.createElement('canvas');
-    canvas.width = 512;
-    canvas.height = 512;
+    canvas.width = 512; canvas.height = 512;
     const ctx = canvas.getContext('2d');
-    ctx.strokeStyle = glowHex;
-    ctx.fillStyle = glowHex;
-    ctx.shadowColor = glowHex;
-    ctx.shadowBlur = 10;
-
-    if (archetype === 'coder') {
-      ctx.lineWidth = 2.0;
-      for (let i = 0; i < 34; i++) {
-        let x = (i * 29) % 512, y = 512;
-        ctx.beginPath(); ctx.moveTo(x, y);
-        for (let seg = 0; seg < 6; seg++) {
-          y -= 38 + ((i * 13 + seg * 23) % 45); ctx.lineTo(x, y);
-          x = (x + (seg % 2 === 0 ? 24 : -24) + 512) % 512; ctx.lineTo(x, y);
-        }
-        ctx.stroke(); ctx.fillRect(x - 3, y - 3, 6, 6);
+    ctx.strokeStyle = glowHex; ctx.fillStyle = glowHex; ctx.shadowColor = glowHex; ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.1;
+    for (let i = 0; i < 30; i++) {
+      let x = (i * 37) % 512, y = 512;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let seg = 0; seg < 5; seg++) {
+        y -= 42 + ((i * 19 + seg * 31) % 60); ctx.lineTo(x, y);
+        x = (x + ((i + seg) % 2 === 0 ? 1 : -1) * 24 + 512) % 512; y -= 16; ctx.lineTo(x, y);
       }
-    } else if (archetype === 'analyst') {
-      ctx.lineWidth = 1.8;
-      for (let r = 40; r <= 220; r += 36) { ctx.beginPath(); ctx.arc(256, 256, r, 0, Math.PI * 2); ctx.stroke(); }
-    } else if (archetype === 'creative') {
-      ctx.lineWidth = 2.4;
-      for (let i = 0; i < 16; i++) {
-        const o = i * 32;
-        ctx.beginPath(); ctx.moveTo(0, o);
-        ctx.bezierCurveTo(170, (o + 140) % 512, 340, (o - 120 + 512) % 512, 512, o);
-        ctx.stroke();
-      }
-    } else if (archetype === 'guardian') {
-      ctx.lineWidth = 2.2;
-      const hexR = 28, dx = hexR * 1.5, dy = hexR * Math.sqrt(3);
-      for (let gx = 0; gx < 540; gx += dx) {
-        for (let gy = 0; gy < 540; gy += dy) {
-          const cy = gy + (Math.round(gx / dx) % 2) * (dy / 2);
-          ctx.beginPath();
-          for (let k = 0; k < 6; k++) {
-            const a = (k / 6) * Math.PI * 2;
-            const px = gx + Math.cos(a) * (hexR - 3), py = cy + Math.sin(a) * (hexR - 3);
-            k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
-          }
-          ctx.closePath(); ctx.stroke();
-        }
-      }
-    } else {
-      ctx.lineWidth = 2.2;
-      for (let i = 0; i < 28; i++) {
-        let x = (i * 37) % 512, y = 512;
-        ctx.beginPath(); ctx.moveTo(x, y);
-        for (let seg = 0; seg < 5; seg++) {
-          y -= 45 + ((i * 19 + seg * 31) % 65); ctx.lineTo(x, y);
-          x = (x + ((i + seg) % 2 === 0 ? 1 : -1) * 24 + 512) % 512; y -= 18; ctx.lineTo(x, y);
-        }
-        ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 4.2, 0, Math.PI * 2); ctx.fill();
-      }
+      ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }
     const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
     return tex;
   }
 
   function createRoleSymbolCardTexture(archetype, symbolIndex, glowHex) {
     const canvas = document.createElement('canvas');
-    canvas.width = 256;
-    canvas.height = 256;
+    canvas.width = 256; canvas.height = 256;
     const ctx = canvas.getContext('2d');
     ctx.fillStyle = 'rgba(10, 18, 34, 0.78)';
     ctx.beginPath(); ctx.roundRect(18, 18, 220, 220, 34); ctx.fill();
     ctx.strokeStyle = glowHex; ctx.lineWidth = 4;
     ctx.beginPath(); ctx.roundRect(22, 22, 212, 212, 30); ctx.stroke();
-
-    ctx.save();
-    ctx.translate(128, 128);
+    ctx.save(); ctx.translate(128, 128);
     ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
-    const v = symbolIndex % 3;
     if (archetype === 'coder') {
-      if (v === 0) { ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(-50, 0); ctx.lineTo(-26, 24); ctx.moveTo(26, -24); ctx.lineTo(50, 0); ctx.lineTo(26, 24); ctx.stroke(); }
-      else if (v === 1) { ctx.strokeRect(-32, -32, 64, 64); ctx.fillRect(-14, -14, 28, 28); }
-      else { ctx.beginPath(); ctx.arc(0, 0, 38, 0, Math.PI * 2); ctx.stroke(); }
+      ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(-50, 0); ctx.lineTo(-26, 24); ctx.moveTo(26, -24); ctx.lineTo(50, 0); ctx.lineTo(26, 24); ctx.stroke();
     } else if (archetype === 'guardian') {
       ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(38, -24); ctx.lineTo(32, 16); ctx.lineTo(0, 44); ctx.lineTo(-32, 16); ctx.lineTo(-38, -24); ctx.closePath(); ctx.stroke();
     } else if (archetype === 'analyst') {
@@ -1580,7 +1929,7 @@ Routing policy when spawning a new specialist:
   }
 
   function buildSculptedHeadGeometry(archetype = 'architect') {
-    const geo = new THREE.SphereGeometry(0.42, 48, 48);
+    const geo = new THREE.SphereGeometry(0.42, 40, 40);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
     const wScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
@@ -1590,8 +1939,7 @@ Routing policy when spawning a new specialist:
       v.y *= hScale; v.x *= wScale; v.z *= 0.94;
       if (v.y < 0) {
         const jawT = Math.min(1, Math.abs(v.y) / 0.53);
-        v.x *= (1.0 - jawT * 0.34);
-        v.z *= (1.0 - jawT * (v.z > 0 ? 0.14 : 0.42));
+        v.x *= (1.0 - jawT * 0.34); v.z *= (1.0 - jawT * (v.z > 0 ? 0.14 : 0.42));
       }
       pos.setXYZ(i, v.x, v.y, v.z);
     }
@@ -1601,7 +1949,7 @@ Routing policy when spawning a new specialist:
 
   function buildSculptedChestArmorGeometry(archetype = 'architect') {
     const topR = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
-    const geo = new THREE.CylinderGeometry(topR, 0.44, 0.92, 48, 24, false);
+    const geo = new THREE.CylinderGeometry(topR, 0.44, 0.92, 40, 20, false);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) {
@@ -1630,13 +1978,9 @@ Routing policy when spawning a new specialist:
     const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
     const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff', archetype);
 
-    const armorMat = new THREE.MeshPhysicalMaterial({
-      color: pColor, metalness: 0.28, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12
-    });
+    const armorMat = new THREE.MeshPhysicalMaterial({ color: pColor, metalness: 0.28, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12 });
     const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.28 });
-    const circuitMat = new THREE.MeshBasicMaterial({
-      map: circuitTex, transparent: true, opacity: agent.sleeping ? 0.15 : 0.78, blending: THREE.AdditiveBlending, depthWrite: false
-    });
+    const circuitMat = new THREE.MeshBasicMaterial({ map: circuitTex, transparent: true, opacity: agent.sleeping ? 0.15 : 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
     const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
     const visorGlassMat = new THREE.MeshPhysicalMaterial({ color: sColor, transparent: true, opacity: 0.34, roughness: 0.1 });
 
@@ -1654,54 +1998,40 @@ Routing policy when spawning a new specialist:
     headCircuit.scale.setScalar(1.006);
     headPivot.add(headCircuit);
 
-    const eyeGeo = new THREE.SphereGeometry(0.046, 16, 16);
+    const eyeGeo = new THREE.SphereGeometry(0.046, 14, 14);
     eyeGeo.scale(1.45, 0.55, 0.65);
-    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
-    leftEye.position.set(-0.125, 0.03, 0.355);
-    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat);
-    rightEye.position.set(0.125, 0.03, 0.355);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat); leftEye.position.set(-0.125, 0.03, 0.355);
+    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat); rightEye.position.set(0.125, 0.03, 0.355);
     headPivot.add(leftEye, rightEye);
 
     let headAccessory = null;
     if (archetype === 'coder') {
-      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.11, 32, 1, true, -0.68, 1.36), visorGlassMat);
-      visor.position.set(0, 0.03, 0.03);
-      headPivot.add(visor);
-      for (const side of [-1, 1]) {
-        const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 10), darkFrameMat);
-        ant.position.set(side * 0.38, 0.24, -0.06);
-        headPivot.add(ant);
-      }
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.11, 28, 1, true, -0.68, 1.36), visorGlassMat);
+      visor.position.set(0, 0.03, 0.03); headPivot.add(visor);
     } else if (archetype === 'analyst') {
-      const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 48), eyeGlowMat);
-      gyroRing.position.set(0, 0.16, 0);
-      gyroRing.rotation.x = Math.PI * 0.42;
-      headAccessory = gyroRing;
-      headPivot.add(gyroRing);
+      const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 40), eyeGlowMat);
+      gyroRing.position.set(0, 0.16, 0); gyroRing.rotation.x = Math.PI * 0.42;
+      headAccessory = gyroRing; headPivot.add(gyroRing);
     } else if (archetype === 'creative') {
       const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.56), armorMat);
-      crest.position.set(0, 0.50, -0.04);
-      headPivot.add(crest);
+      crest.position.set(0, 0.50, -0.04); headPivot.add(crest);
     } else if (archetype === 'guardian') {
       const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7), darkFrameMat);
-      brow.position.set(0, 0.095, 0.04);
-      headPivot.add(brow);
+      brow.position.set(0, 0.095, 0.04); headPivot.add(brow);
     } else {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 12, 48), eyeGlowMat);
-      halo.rotation.x = Math.PI / 2;
-      halo.position.set(0, 0.62, -0.02);
-      headAccessory = halo;
-      headPivot.add(halo);
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 10, 40), eyeGlowMat);
+      halo.rotation.x = Math.PI / 2; halo.position.set(0, 0.62, -0.02);
+      headAccessory = halo; headPivot.add(halo);
     }
 
-    const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 12);
+    const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 10);
     mouthGeo.rotateZ(Math.PI / 2);
     const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
     mouthMesh.position.set(0, -0.245, 0.355);
     headPivot.add(mouthMesh);
     group.add(headPivot);
 
-    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 20), darkFrameMat);
+    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 16), darkFrameMat);
     neckCore.position.set(0, 0.18, -0.02);
     group.add(neckCore);
 
@@ -1719,17 +2049,15 @@ Routing policy when spawning a new specialist:
     chestCircuit.scale.setScalar(1.008);
     torsoGroup.add(chestCircuit);
 
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 32), eyeGlowMat);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 28), eyeGlowMat);
     coreRing.position.set(0, 0.06, 0.39);
     torsoGroup.add(coreRing);
 
     for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 20, 16, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
-      pauldron.position.set(side * 0.75, 0.28, -0.02);
-      pauldron.rotation.z = -side * 0.45;
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.36, 18), armorMat);
-      arm.position.set(side * 0.80, -0.10, 0.01);
-      arm.rotation.z = side * 0.08;
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
+      pauldron.position.set(side * 0.75, 0.28, -0.02); pauldron.rotation.z = -side * 0.45;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.36, 14), armorMat);
+      arm.position.set(side * 0.80, -0.10, 0.01); arm.rotation.z = side * 0.08;
       torsoGroup.add(pauldron, arm);
     }
     group.add(torsoGroup);
@@ -1757,7 +2085,7 @@ Routing policy when spawning a new specialist:
       cards.push({ mesh: cardMesh, line: traceLine, elbowPt, startPt, sideSign });
     }
 
-    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 48);
+    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 40);
     pedestalGeo.rotateX(-Math.PI / 2);
     const pedestalMesh = new THREE.Mesh(pedestalGeo, new THREE.MeshBasicMaterial({
       color: agent.provider === 'groq' ? 0xf97316 : sColor,
@@ -1776,37 +2104,53 @@ Routing policy when spawning a new specialist:
     };
   }
 
+  // Multi-Tier Stadium Amphitheater Layout so large agent rosters never overlap or clip
   function syncStageRigs() {
-    const validIds = new Set(state.agents.map(a => a.id));
+    const visibleAgents = getVisibleAgents();
+    const visibleIds = new Set(visibleAgents.map(a => a.id));
+
     for (const [id, rig] of agentRigs.entries()) {
-      if (!validIds.has(id)) {
-        stageGroup.remove(rig.group);
-        agentRigs.delete(id);
+      if (!visibleIds.has(id)) {
+        rig.group.visible = false;
+      } else {
+        rig.group.visible = true;
       }
     }
-    const total = state.agents.length;
-    state.agents.forEach((agent) => {
+
+    const total = visibleAgents.length;
+    const others = visibleAgents.filter(a => a.id !== state.activeAgentId);
+
+    visibleAgents.forEach((agent) => {
       let rig = agentRigs.get(agent.id);
       if (!rig) {
         rig = createAgentRig(agent);
         agentRigs.set(agent.id, rig);
       }
+      rig.group.visible = true;
       rig.pedestal.material.color.set(agent.provider === 'groq' ? '#f97316' : agent.secondaryColor);
 
       const isSelected = agent.id === state.activeAgentId;
-      if (total === 1) {
-        rig.targetPos = new THREE.Vector3(0, 0.05, 0.25);
-        rig.targetScale = 1.15;
-      } else if (isSelected) {
-        rig.targetPos = new THREE.Vector3(0, 0.05, 1.25);
+      if (total === 1 || isSelected) {
+        rig.targetPos = new THREE.Vector3(0, 0.05, total === 1 ? 0.25 : 1.35);
         rig.targetScale = 1.12;
       } else {
-        const others = state.agents.filter(a => a.id !== state.activeAgentId);
         const oIdx = others.findIndex(a => a.id === agent.id);
-        const span = Math.min(Math.PI * 0.85, others.length * 0.58);
-        const angle = others.length === 1 ? 0 : -span / 2 + (oIdx / (others.length - 1)) * span;
-        rig.targetPos = new THREE.Vector3(Math.sin(angle) * 2.95, 0.12, -Math.cos(angle) * 1.55 - 0.55);
-        rig.targetScale = 0.72;
+        const perTier = 5;
+        const tier = Math.floor(oIdx / perTier);
+        const posInTier = oIdx % perTier;
+        const countInThisTier = Math.min(perTier, others.length - tier * perTier);
+
+        const radius = 3.1 + tier * 2.15;
+        const span = Math.min(Math.PI * 0.88, countInThisTier * 0.56);
+        const angle = countInThisTier === 1
+          ? 0
+          : -span / 2 + (posInTier / (countInThisTier - 1)) * span;
+
+        const x = Math.sin(angle) * radius;
+        const z = -Math.cos(angle) * (1.55 + tier * 1.45) - 0.55;
+        const y = 0.14 + tier * 0.55;
+        rig.targetPos = new THREE.Vector3(x, y, z);
+        rig.targetScale = Math.max(0.56, 0.74 - tier * 0.06);
       }
     });
   }
@@ -1824,7 +2168,7 @@ Routing policy when spawning a new specialist:
     for (const hit of raycaster.intersectObjects(stageGroup.children, true)) {
       let obj = hit.object;
       while (obj && !obj.userData?.agentId) obj = obj.parent;
-      if (obj?.userData?.agentId) {
+      if (obj?.userData?.agentId && obj.visible) {
         const target = state.agents.find(a => a.id === obj.userData.agentId);
         if (target?.sleeping) wakeAgent(target);
         switchAgent(obj.userData.agentId);
@@ -1840,9 +2184,19 @@ Routing policy when spawning a new specialist:
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
+
+    if (desiredCameraPos) {
+      camera.position.lerp(desiredCameraPos, 0.08);
+      if (desiredControlsTarget) controls.target.lerp(desiredControlsTarget, 0.08);
+      if (camera.position.distanceTo(desiredCameraPos) < 0.05) {
+        desiredCameraPos = null;
+        desiredControlsTarget = null;
+      }
+    }
+
     state.agents.forEach((agent, idx) => {
       const rig = agentRigs.get(agent.id);
-      if (!rig) return;
+      if (!rig || !rig.group.visible) return;
       const isThinking = agent.status === 'THINKING';
       const isSpeaking = agent.status === 'SPEAKING';
       rig.sleepLerp += ((agent.sleeping ? 1.0 : 0.0) - rig.sleepLerp) * 0.08;
@@ -1874,7 +2228,7 @@ Routing policy when spawning a new specialist:
     if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
       const f = agentRigs.get(state.activeRelayBeam.fromId);
       const to = agentRigs.get(state.activeRelayBeam.toId);
-      if (f && to) {
+      if (f && to && f.group.visible && to.group.visible) {
         const p1 = f.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
         const p2 = to.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
         linkGeo.setFromPoints([p1, p2]);
@@ -1901,7 +2255,7 @@ Routing policy when spawning a new specialist:
   });
 
   // ==========================================
-  // 7. UI RENDERING & ORCHESTRATION LOOP
+  // 9. UI RENDERING, PERMISSION GATES & ORCHESTRATION
   // ==========================================
   const tabsBar = document.getElementById('tabsBar');
   const rosterStrip = document.getElementById('rosterStrip');
@@ -1919,7 +2273,8 @@ Routing policy when spawning a new specialist:
   const sessionArtifactBlobs = new Map();
 
   function getActiveAgent() {
-    return state.agents.find(a => a.id === state.activeAgentId) || state.agents[0];
+    const visible = getVisibleAgents();
+    return visible.find(a => a.id === state.activeAgentId) || visible[0] || state.agents[0];
   }
 
   function updateHudEngineBadge(agent) {
@@ -1946,9 +2301,8 @@ Routing policy when spawning a new specialist:
   }
 
   function toggleAgentSleep(agent) {
-    if (agent.sleeping) {
-      wakeAgent(agent);
-    } else {
+    if (agent.sleeping) wakeAgent(agent);
+    else {
       if (agent.id === state.activeAgentId) stopSpeaking();
       agent.sleeping = true;
       setAgentStatus(agent, 'SLEEPING');
@@ -1958,8 +2312,11 @@ Routing policy when spawning a new specialist:
 
   function renderRoster() {
     rosterStrip.innerHTML = '';
-    agentCountBadge.textContent = state.agents.length;
-    state.agents.forEach(agent => {
+    const visible = getVisibleAgents();
+    agentCountBadge.textContent = visible.length;
+
+    visible.forEach(agent => {
+      const proj = state.projects.find(p => p.id === agent.projectId);
       const card = document.createElement('div');
       card.className = `agent-card ${agent.id === state.activeAgentId ? 'selected' : ''} ${agent.sleeping ? 'asleep' : ''}`;
       card.innerHTML = `
@@ -1971,7 +2328,7 @@ Routing policy when spawning a new specialist:
           <span class="provider-pill ${agent.provider}">${agent.provider}</span>
         </div>
         <div class="card-role">${agent.role}</div>
-        <div class="card-model-tag">${agent.model}</div>
+        <div class="card-model-tag">${state.activeProjectId === 'ALL' && proj ? `[${proj.name}] ` : ''}${agent.model}</div>
         <div class="card-actions">
           <button type="button" class="sleep-btn">${agent.sleeping ? '☀️ Wake' : '💤 Sleep'}</button>
           ${state.agents.length > 1 ? `<button type="button" class="danger del-btn">🗑</button>` : ''}
@@ -1988,7 +2345,9 @@ Routing policy when spawning a new specialist:
 
   function renderTabs() {
     tabsBar.innerHTML = '';
-    state.agents.forEach(agent => {
+    const visible = getVisibleAgents();
+
+    visible.forEach(agent => {
       const tab = document.createElement('div');
       tab.className = `tab ${agent.id === state.activeAgentId ? 'active' : ''} ${agent.sleeping ? 'asleep' : ''}`;
       tab.innerHTML = `
@@ -2017,7 +2376,102 @@ Routing policy when spawning a new specialist:
   function renderMessages() {
     const agent = getActiveAgent();
     messagesContainer.innerHTML = '';
-    agent.history.forEach(m => {
+    if (!agent) return;
+
+    agent.history.forEach((m) => {
+      // Render interactive GitHub Permission Gate card
+      if (m.role === 'gate' && m.gateData) {
+        const g = m.gateData;
+        const box = document.createElement('div');
+        box.className = `permission-gate ${g.status === 'APPROVED' ? 'approved' : g.status === 'REJECTED' ? 'rejected' : ''}`;
+
+        const title = g.kind === 'COMMIT'
+          ? `🔐 PERMISSION REQUIRED: Upload/Commit to GitHub (${g.repo} @ ${g.branch} → ${g.path})`
+          : `🔐 PERMISSION REQUIRED: Run GitHub Actions Workflow (${g.repo} @ ${g.branch} → ${g.workflow})`;
+
+        const header = document.createElement('div');
+        header.className = 'gate-header';
+        header.innerHTML = `<span>${title}</span><span>${g.status}</span>`;
+        box.appendChild(header);
+
+        if (g.kind === 'COMMIT') {
+          const meta = document.createElement('div');
+          meta.style.fontSize = '0.73rem';
+          meta.style.color = '#cbd5e1';
+          meta.textContent = `Commit Message: "${g.message}"`;
+          box.appendChild(meta);
+
+          const pre = document.createElement('div');
+          pre.className = 'gate-code-preview';
+          pre.textContent = g.content.slice(0, 2500) + (g.content.length > 2500 ? '\n... [truncated preview]' : '');
+          box.appendChild(pre);
+        }
+
+        if (g.resultNote) {
+          const resDiv = document.createElement('div');
+          resDiv.style.fontSize = '0.76rem';
+          resDiv.style.fontWeight = '600';
+          resDiv.textContent = g.resultNote;
+          box.appendChild(resDiv);
+        }
+
+        if (g.status === 'PENDING') {
+          const actions = document.createElement('div');
+          actions.className = 'gate-actions';
+
+          const approveBtn = document.createElement('button');
+          approveBtn.type = 'button';
+          approveBtn.className = 'btn-approve';
+          approveBtn.textContent = g.kind === 'COMMIT' ? '✅ Permit & Push to GitHub' : '✅ Permit & Run Test Workflow';
+          approveBtn.addEventListener('click', async () => {
+            approveBtn.disabled = true;
+            rejectBtn.disabled = true;
+            approveBtn.textContent = 'Executing...';
+            try {
+              if (g.kind === 'COMMIT') {
+                const sha = await githubCommitFile(g.repo, g.branch, g.path, g.message, g.content);
+                g.status = 'APPROVED';
+                g.resultNote = `✅ Committed to ${g.repo}/${g.path} on ${g.branch} (SHA: ${sha}).`;
+              } else {
+                const outcome = await githubTriggerAndCheckWorkflow(g.repo, g.workflow, g.branch);
+                g.status = 'APPROVED';
+                g.resultNote = `✅ ${outcome}`;
+              }
+              persistAgents();
+              renderMessages();
+              agent.history.push({ role: 'user', text: `[GitHub Action Approved & Executed]: ${g.resultNote}` });
+              await runAgentTurn(agent, 0);
+            } catch (err) {
+              g.resultNote = `⚠️ Execution Error: ${err.message}`;
+              approveBtn.disabled = false;
+              rejectBtn.disabled = false;
+              approveBtn.textContent = 'Retry';
+              renderMessages();
+            }
+          });
+
+          const rejectBtn = document.createElement('button');
+          rejectBtn.type = 'button';
+          rejectBtn.className = 'btn-reject';
+          rejectBtn.textContent = '❌ Deny';
+          rejectBtn.addEventListener('click', async () => {
+            g.status = 'REJECTED';
+            g.resultNote = '❌ Denied by user.';
+            persistAgents();
+            renderMessages();
+            agent.history.push({ role: 'user', text: `[GitHub Action Denied by User]: Do not push or trigger that workflow. Ask how the user wants to proceed.` });
+            await runAgentTurn(agent, 0);
+          });
+
+          actions.appendChild(approveBtn);
+          actions.appendChild(rejectBtn);
+          box.appendChild(actions);
+        }
+
+        messagesContainer.appendChild(box);
+        return;
+      }
+
       const div = document.createElement('div');
       const cssRole = m.role === 'user' ? (m.isTask ? 'task' : 'user') : m.role === 'relay' ? 'relay' : m.role === 'system' ? 'system' : 'agent';
       div.className = `msg ${cssRole}`;
@@ -2033,7 +2487,7 @@ Routing policy when spawning a new specialist:
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'artifact-btn';
-          btn.textContent = art.type === 'ERROR' ? `⚠️ ${art.name}: ${art.error}` : `⬇ ${art.name} (${art.savedInSandbox ? 'Sandbox ✓' : 'Download'})`;
+          btn.textContent = art.type === 'ERROR' ? `⚠️ ${art.name}: ${art.error}` : `⬇ ${art.name} (${art.savedInSandbox ? 'Folder ✓' : 'Download'})`;
           btn.addEventListener('click', () => {
             const blob = sessionArtifactBlobs.get(art.blobKey);
             if (blob) triggerBlobDownload(blob, art.downloadName || art.name);
@@ -2071,6 +2525,7 @@ Routing policy when spawning a new specialist:
 
   function addSystemNote(text) {
     const agent = getActiveAgent();
+    if (!agent) return;
     agent.history.push({ role: 'system', text });
     persistAgents();
     renderMessages();
@@ -2078,6 +2533,7 @@ Routing policy when spawning a new specialist:
 
   function updateTelemetry() {
     const agent = getActiveAgent();
+    if (!agent) return;
     const activeTurns = Math.min(agent.history.filter(m => m.role === 'user' || m.role === 'model').length, MAX_HISTORY_TURNS);
     ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS}`;
     tokenCounter.textContent = state.totalTokens.toLocaleString();
@@ -2085,16 +2541,20 @@ Routing policy when spawning a new specialist:
 
   function switchAgent(id) {
     stopSpeaking();
-    state.activeAgentId = id;
-    const agent = getActiveAgent();
-    rimLight.color.set(agent.secondaryColor || '#38f2ff');
-    document.documentElement.style.setProperty('--accent', agent.primaryColor);
-    hudName.textContent = agent.name;
-    hudRole.textContent = `${agent.role} • ${agent.specialty}`;
-    updateHudEngineBadge(agent);
+    const target = state.agents.find(a => a.id === id) || state.agents[0];
+    state.activeAgentId = target.id;
+    if (state.activeProjectId !== 'ALL' && target.projectId !== state.activeProjectId) {
+      state.activeProjectId = target.projectId;
+    }
+    rimLight.color.set(target.secondaryColor || '#38f2ff');
+    document.documentElement.style.setProperty('--accent', target.primaryColor);
+    hudName.textContent = target.name;
+    hudRole.textContent = `${target.role} • ${target.specialty}`;
+    updateHudEngineBadge(target);
+    renderProjectSelectors();
     rebuildEngineDropdowns();
-    syncVoiceControlsUI(agent);
-    setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
+    syncVoiceControlsUI(target);
+    setAgentStatus(target, target.sleeping ? 'SLEEPING' : 'IDLE');
     renderTabs();
     renderRoster();
     renderMessages();
@@ -2105,8 +2565,16 @@ Routing policy when spawning a new specialist:
   function removeAgent(id) {
     if (state.agents.length <= 1) return;
     state.agents = state.agents.filter(a => a.id !== id);
-    if (state.activeAgentId === id) switchAgent(state.agents[0].id);
-    else { renderTabs(); renderRoster(); syncStageRigs(); persistAgents(); }
+    const visible = getVisibleAgents();
+    if (visible.length === 0) {
+      state.activeProjectId = state.agents[0].projectId;
+    }
+    if (state.activeAgentId === id) {
+      const next = getVisibleAgents()[0] || state.agents[0];
+      switchAgent(next.id);
+    } else {
+      renderProjectSelectors(); renderTabs(); renderRoster(); syncStageRigs(); persistAgents();
+    }
   }
 
   sleepToggleBtn.addEventListener('click', () => toggleAgentSleep(getActiveAgent()));
@@ -2121,9 +2589,7 @@ Routing policy when spawning a new specialist:
     try {
       roleInput.value = '';
       await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: spawnEngineSelect.value });
-    } finally {
-      spawnBtn.disabled = false;
-    }
+    } finally { spawnBtn.disabled = false; }
   });
 
   document.getElementById('closeQuickSpawnBtn').addEventListener('click', () => quickSpawnDrawer.classList.remove('open'));
@@ -2136,7 +2602,7 @@ Routing policy when spawning a new specialist:
     await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: quickEngineSelect.value });
   });
 
-  // Autonomous Execution & Lead-Controlled Multi-Provider Spawning
+  // Autonomous Execution, Read-Only GitHub Inspection & Permission-Gated GitHub Writes/Tests
   async function runAgentTurn(agent, hopCount = 0) {
     if (agent.sleeping) wakeAgent(agent);
 
@@ -2162,46 +2628,108 @@ Routing policy when spawning a new specialist:
       });
       replyObj.confirmedModel = confirmedModel;
 
-      // [[READ_FILE: path]]
-      const readMatch = fullResponse.match(/\[\[READ_FILE:\s*([^\]]+?)\s*\]\]/i);
-      if (readMatch && hopCount < MAX_DELEGATION_HOPS) {
-        const targetPath = readMatch[1].trim();
-        replyObj.text = fullResponse.replace(readMatch[0], '').trim() || `Reading "${targetPath}"...`;
+      // 1. Read-Only GitHub Tree Inspection: [[GH_TREE: owner/repo | branch]]
+      const ghTreeMatch = fullResponse.match(/\[\[GH_TREE:\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
+      if (ghTreeMatch && hopCount < MAX_DELEGATION_HOPS) {
+        const repo = ghTreeMatch[1].trim();
+        const branch = (ghTreeMatch[2] || 'main').trim();
+        replyObj.text = fullResponse.replace(ghTreeMatch[0], '').trim() || `Scanning GitHub repository ${repo}@${branch}...`;
+        agent.history.push({ role: 'relay', text: `🔍 Inspecting GitHub tree: ${repo} (${branch})` });
+        if (agent.id === state.activeAgentId) renderMessages();
         try {
-          const content = await readFromSandbox(targetPath);
-          agent.history.push({ role: 'user', text: `[Sandbox "${targetPath}"]:\n${content.slice(0, 12000)}` });
+          const treeText = await githubFetchTree(repo, branch);
+          agent.history.push({ role: 'user', text: `[GitHub Tree for ${repo}@${branch}]:\n${treeText}` });
         } catch (err) {
-          agent.history.push({ role: 'user', text: `[Read error]: ${err.message}` });
+          agent.history.push({ role: 'user', text: `[GitHub Tree Error]: ${err.message}` });
         }
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // [[SPAWN: Role | provider:model | reason | task]]
+      // 2. Read-Only GitHub File Read: [[GH_READ: owner/repo | path | branch]]
+      const ghReadMatch = fullResponse.match(/\[\[GH_READ:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
+      if (ghReadMatch && hopCount < MAX_DELEGATION_HOPS) {
+        const repo = ghReadMatch[1].trim();
+        const filePath = ghReadMatch[2].trim();
+        const branch = (ghReadMatch[3] || 'main').trim();
+        replyObj.text = fullResponse.replace(ghReadMatch[0], '').trim() || `Reading ${repo}/${filePath}...`;
+        agent.history.push({ role: 'relay', text: `📖 Reading GitHub file: ${repo}/${filePath} (${branch})` });
+        if (agent.id === state.activeAgentId) renderMessages();
+        try {
+          const fileContent = await githubReadFile(repo, filePath, branch);
+          agent.history.push({ role: 'user', text: `[GitHub File ${repo}/${filePath}@${branch}]:\n${fileContent.slice(0, 14000)}` });
+        } catch (err) {
+          agent.history.push({ role: 'user', text: `[GitHub Read Error]: ${err.message}` });
+        }
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
+      // 3. Permission-Gated GitHub Commit: [[GH_COMMIT: owner/repo | branch | path | message]] ...code... [[/GH_COMMIT]]
+      const ghCommitRegex = /\[\[GH_COMMIT:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/GH_COMMIT\]\]/gi;
+      const commitMatches = [...fullResponse.matchAll(ghCommitRegex)];
+      if (commitMatches.length > 0) {
+        let cleaned = fullResponse;
+        for (const cm of commitMatches) {
+          cleaned = cleaned.replace(cm[0], '').trim();
+          agent.history.push({
+            role: 'gate',
+            gateData: {
+              kind: 'COMMIT',
+              status: 'PENDING',
+              repo: cm[1].trim(),
+              branch: cm[2].trim(),
+              path: cm[3].trim(),
+              message: cm[4].trim(),
+              content: cm[5].replace(/^\r?\n/, '')
+            }
+          });
+        }
+        replyObj.text = cleaned || 'Prepared GitHub commit awaiting your explicit approval below.';
+        setAgentStatus(agent, 'IDLE');
+        persistAgents();
+        if (agent.id === state.activeAgentId) renderMessages();
+        return replyObj.text;
+      }
+
+      // 4. Permission-Gated GitHub Actions Test Run: [[GH_TEST: owner/repo | workflow.yml | branch]]
+      const ghTestMatch = fullResponse.match(/\[\[GH_TEST:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
+      if (ghTestMatch) {
+        replyObj.text = fullResponse.replace(ghTestMatch[0], '').trim() || 'Prepared GitHub Actions test run awaiting your explicit approval below.';
+        agent.history.push({
+          role: 'gate',
+          gateData: {
+            kind: 'TEST',
+            status: 'PENDING',
+            repo: ghTestMatch[1].trim(),
+            workflow: ghTestMatch[2].trim(),
+            branch: (ghTestMatch[3] || 'main').trim()
+          }
+        });
+        setAgentStatus(agent, 'IDLE');
+        persistAgents();
+        if (agent.id === state.activeAgentId) renderMessages();
+        return replyObj.text;
+      }
+
+      // 5. Lead-Controlled Project Sub-Agent Spawning: [[SPAWN: Role | provider:model | reason | task]]
       const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const spawnMatch = fullResponse.match(spawnRegex);
       if (spawnMatch && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
         const newRole = spawnMatch[1].trim();
         const parts = spawnMatch[2].split('|').map(s => s.trim());
-
-        let engineOverride = 'auto';
-        let rationale = '';
-        let subTask = parts[0];
-
+        let engineOverride = 'auto', rationale = '', subTask = parts[0];
         if (parts.length >= 3 && /^(gemini|groq|auto)/i.test(parts[0])) {
-          engineOverride = parts[0].toLowerCase();
-          rationale = parts[1];
-          subTask = parts.slice(2).join(' | ');
+          engineOverride = parts[0].toLowerCase(); rationale = parts[1]; subTask = parts.slice(2).join(' | ');
         } else if (parts.length === 2 && /^(gemini|groq|auto)/i.test(parts[0])) {
-          engineOverride = parts[0].toLowerCase();
-          subTask = parts[1];
+          engineOverride = parts[0].toLowerCase(); subTask = parts[1];
         }
 
-        replyObj.text = fullResponse.replace(spawnRegex, '').trim() || `Raising specialist (${newRole})...`;
-        const reasonNote = rationale ? ` — Reason: ${rationale}` : '';
-        agent.history.push({ role: 'relay', text: `✨ Lead selected [${engineOverride}] for "${newRole}"${reasonNote}` });
+        replyObj.text = fullResponse.replace(spawnRegex, '').trim() || `Raising project specialist (${newRole})...`;
+        agent.history.push({ role: 'relay', text: `✨ Lead selected [${engineOverride}] for "${newRole}"${rationale ? ` — ${rationale}` : ''}` });
         if (agent.id === state.activeAgentId) renderMessages();
 
-        const spawnedAgent = await createAndRegisterAgent(newRole, { autoSwitch: false, speakGreeting: false, engineOverride });
+        const spawnedAgent = await createAndRegisterAgent(newRole, {
+          autoSwitch: false, speakGreeting: false, engineOverride, projectId: agent.projectId
+        });
         agent.history.push({ role: 'relay', text: `🔗 Assigned to ${spawnedAgent.name} [${spawnedAgent.provider}:${spawnedAgent.model}]: "${subTask}"` });
         spawnedAgent.history.push({ role: 'user', text: `[From Lead ${agent.name}]: ${subTask}`, isTask: true });
 
@@ -2215,17 +2743,17 @@ Routing policy when spawning a new specialist:
         agent.history.push({ role: 'relay', text: `📩 Response received from ${spawnedAgent.name}` });
         agent.history.push({
           role: 'user',
-          text: `[${spawnedAgent.name} (${spawnedAgent.provider}:${spawnedAgent.model}) replied]:\n${peerReply}\n\nSynthesize your final response without another SPAWN or DELEGATE tag.`
+          text: `[${spawnedAgent.name} (${spawnedAgent.provider}:${spawnedAgent.model}) replied]:\n${peerReply}\n\nSynthesize your final response (you may emit [[GH_COMMIT:...]] or [[GH_TEST:...]] for user approval if needed, without another SPAWN tag).`
         });
         if (agent.id === state.activeAgentId) renderMessages();
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // [[DELEGATE: PeerName | task]]
+      // 6. Delegate to Existing Teammate: [[DELEGATE: PeerName | task]]
       const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const match = fullResponse.match(delegateRegex);
       if (match && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
-        const peerAgent = findAgentByQuery(match[1]);
+        const peerAgent = findAgentByQuery(match[1], agent.projectId);
         const subTask = match[2].trim();
         if (peerAgent && peerAgent.id !== agent.id) {
           replyObj.text = fullResponse.replace(delegateRegex, '').trim() || `Delegating to ${peerAgent.name}...`;
@@ -2280,7 +2808,7 @@ Routing policy when spawning a new specialist:
 
     const mentionMatch = rawText.match(/^@([^\s:]+)\s+([\s\S]+)$/);
     if (mentionMatch) {
-      const mentioned = findAgentByQuery(mentionMatch[1]);
+      const mentioned = findAgentByQuery(mentionMatch[1], state.activeProjectId === 'ALL' ? null : state.activeProjectId) || findAgentByQuery(mentionMatch[1]);
       if (mentioned) {
         targetAgent = mentioned;
         cleanText = mentionMatch[2].trim();
@@ -2299,7 +2827,7 @@ Routing policy when spawning a new specialist:
     const match = chatInput.value.match(/(?:^|\s)@([^\s]*)$/);
     if (!match) { mentionPopup.classList.remove('open'); return; }
     const q = match[1].toLowerCase();
-    const matches = state.agents.filter(a => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
+    const matches = getVisibleAgents().filter(a => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
     if (!matches.length) { mentionPopup.classList.remove('open'); return; }
     mentionPopup.innerHTML = '';
     matches.forEach(a => {
@@ -2351,7 +2879,7 @@ Routing policy when spawning a new specialist:
   });
 
   document.getElementById('exportBtn').addEventListener('click', () => {
-    triggerBlobDownload(new Blob([JSON.stringify(state.agents, null, 2)], { type: 'application/json' }), `agent_foundry_roster.json`);
+    triggerBlobDownload(new Blob([JSON.stringify({ projects: state.projects, agents: state.agents }, null, 2)], { type: 'application/json' }), `agent_foundry_workspace.json`);
   });
 
   const importFileInput = document.getElementById('importFileInput');
@@ -2361,8 +2889,16 @@ Routing policy when spawning a new specialist:
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
-      if (Array.isArray(parsed) && parsed.length) {
-        state.agents = parsed.map(a => ({ ...a, provider: a.provider || 'gemini', status: a.sleeping ? 'SLEEPING' : 'IDLE' }));
+      if (Array.isArray(parsed.projects) && parsed.projects.length) state.projects = parsed.projects;
+      const incomingAgents = Array.isArray(parsed.agents) ? parsed.agents : Array.isArray(parsed) ? parsed : [];
+      if (incomingAgents.length) {
+        state.agents = incomingAgents.map(a => ({
+          ...a,
+          projectId: a.projectId || state.projects[0].id,
+          provider: a.provider || 'gemini',
+          status: a.sleeping ? 'SLEEPING' : 'IDLE'
+        }));
+        state.activeProjectId = state.projects[0].id;
         switchAgent(state.agents[0].id);
         persistAgents();
       }
@@ -2370,6 +2906,7 @@ Routing policy when spawning a new specialist:
     finally { importFileInput.value = ''; }
   });
 
+  renderProjectSelectors();
   rebuildEngineDropdowns();
   switchAgent(state.activeAgentId);
 </script>
