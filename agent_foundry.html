@@ -603,7 +603,7 @@
 </header>
 
 <main>
-  <!-- Left Half: Cybernetic Humanoid 3D Stage + Roster Cards + Spawn Bar -->
+  <!-- Left Half: Role-Customized Cybernetic 3D Stage + Roster Cards + Spawn Bar -->
   <section class="stage-pane">
     <div id="webgl-container"></div>
     <div class="agent-hud">
@@ -619,7 +619,7 @@
     <div class="roster-strip" id="rosterStrip"></div>
 
     <form class="spawn-bar" id="spawnForm">
-      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'PDF Analyst')..." required />
+      <input type="text" id="newRoleInput" placeholder="Raise new agent (e.g., 'Security Auditor', 'Frontend Coder', 'Data Analyst', 'UI Designer')..." required />
       <button type="submit" class="primary" id="spawnBtn">+ Raise Agent</button>
     </form>
   </section>
@@ -697,7 +697,7 @@
   // ==========================================
   // 1. PERSISTENT STATE, SANDBOX & VOICE CONFIG
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v5';
+  const STORAGE_KEY = 'gemini_foundry_agents_v6';
   const MAX_HISTORY_TURNS = 6;
   const MAX_DELEGATION_HOPS = 2;
 
@@ -726,14 +726,14 @@
       status: 'IDLE',
       systemPrompt: 'You are Architect Prime, a pragmatic System Architect. Build working code files, multi-file ZIP systems, and formatted PDF documents on request.',
       history: [
-        { role: 'model', text: 'Architect Prime online. Mount a local sandbox folder ("📁 Mount Sandbox") or ask me to generate downloadable code files, multi-file ZIP systems, or PDF reports directly.' }
+        { role: 'model', text: 'Architect Prime online. Raise specialized agents (Coder, Security Auditor, Data Analyst, UI Designer) to see distinct cybernetic builds, or mount a sandbox folder to generate real files.' }
       ]
     }
   ];
 
   function loadSavedState() {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('gemini_foundry_agents_v5');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
@@ -938,7 +938,6 @@
     const artifacts = [];
     let cleanedText = rawText;
 
-    // 1. Parse [[PDF: filename.pdf]] ... [[/PDF]]
     const pdfRegex = /\[\[PDF:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/PDF\]\]/gi;
     for (const match of rawText.matchAll(pdfRegex)) {
       const rawName = match[1].trim();
@@ -960,7 +959,6 @@
       cleanedText = cleanedText.replace(match[0], `\n📄 [Generated PDF: ${filename}]\n`);
     }
 
-    // 2. Parse [[ZIP: project.zip]] === path/file.ext === ... [[/ZIP]]
     const zipRegex = /\[\[ZIP:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/ZIP\]\]/gi;
     for (const match of rawText.matchAll(zipRegex)) {
       const rawName = match[1].trim();
@@ -1006,7 +1004,6 @@
       cleanedText = cleanedText.replace(match[0], `\n📦 [Built System Archive: ${zipName}]\n`);
     }
 
-    // 3. Parse [[FILE: path/to/filename.ext]] ... [[/FILE]]
     const fileRegex = /\[\[FILE:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/FILE\]\]/gi;
     for (const match of rawText.matchAll(fileRegex)) {
       const relPath = match[1].trim();
@@ -1255,23 +1252,26 @@
   }
   document.getElementById('fetchModelsBtn').addEventListener('click', fetchAvailableModels);
 
+  const ARCHETYPE_DEFAULT_COLORS = {
+    architect: { p: '#56b4f9', s: '#38f2ff' },
+    coder:     { p: '#10b981', s: '#6ee7b7' },
+    analyst:   { p: '#8b5cf6', s: '#f472b6' },
+    creative:  { p: '#f59e0b', s: '#fde047' },
+    guardian:  { p: '#ef4444', s: '#fca5a5' }
+  };
+
   async function generateAgentBlueprint(rolePrompt) {
+    const inferredArchetype = pickArchetypeFromText(rolePrompt);
+    const defaultPal = ARCHETYPE_DEFAULT_COLORS[inferredArchetype] || ARCHETYPE_DEFAULT_COLORS.architect;
+
     if (!state.apiKey) {
-      const palettes = [
-        { p: '#56b4f9', s: '#38f2ff' },
-        { p: '#cbd5e1', s: '#fbbf24' },
-        { p: '#34d399', s: '#6ee7b7' },
-        { p: '#a78bfa', s: '#f472b6' },
-        { p: '#60a5fa', s: '#fcd34d' }
-      ];
-      const pal = palettes[state.agents.length % palettes.length];
       return {
         name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Custom Agent',
         role: rolePrompt,
         specialty: `Specialized assistant for ${rolePrompt}`,
-        archetype: pickArchetypeFromText(rolePrompt),
-        primaryColor: pal.p,
-        secondaryColor: pal.s,
+        archetype: inferredArchetype,
+        primaryColor: defaultPal.p,
+        secondaryColor: defaultPal.s,
         symbolCount: 4,
         systemPrompt: `You are an expert ${rolePrompt}. Build real files, ZIP systems, and PDFs when requested.`
       };
@@ -1282,9 +1282,9 @@ Return ONLY valid JSON with keys:
 - "name": short 2-word unique agent title
 - "role": clean role label
 - "specialty": 6-word summary
-- "archetype": one of ["coder", "architect", "analyst", "creative", "guardian"]
-- "primaryColor": sleek ceramic/metallic armor hex color (e.g., "#56b4f9", "#cbd5e1", "#34d399", "#a78bfa")
-- "secondaryColor": luminous eye & circuit glow hex color (e.g., "#38f2ff", "#fbbf24", "#6ee7b7")
+- "archetype": pick the closest match from ["coder", "architect", "analyst", "creative", "guardian"]
+- "primaryColor": sleek distinct ceramic/metallic armor hex color suited to the role (e.g., "#10b981" for coder, "#8b5cf6" for analyst, "#f59e0b" for creative, "#ef4444" for guardian, "#56b4f9" for architect)
+- "secondaryColor": high-contrast luminous visor & circuit glow hex color (e.g., "#6ee7b7", "#f472b6", "#fde047", "#38f2ff")
 - "symbolCount": integer 4 to 6
 - "systemPrompt": concise 2-sentence system instruction enforcing domain expertise and actionable file/system generation.`;
 
@@ -1312,16 +1312,19 @@ Return ONLY valid JSON with keys:
 
   function pickArchetypeFromText(txt) {
     const t = txt.toLowerCase();
-    if (/(code|dev|program|software|web|engineer|sql|frontend|backend)/.test(t)) return 'coder';
-    if (/(data|science|math|research|bio|astro|analy|qa|test)/.test(t)) return 'analyst';
-    if (/(art|write|design|music|story|creative|ui|ux)/.test(t)) return 'creative';
-    if (/(sec|guard|medic|ops|audit|protect)/.test(t)) return 'guardian';
+    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api)/.test(t)) return 'coder';
+    if (/(data|science|math|research|bio|astro|analy|qa|test|finan|pdf|report)/.test(t)) return 'analyst';
+    if (/(art|write|design|music|story|creative|ui|ux|3d|brand)/.test(t)) return 'creative';
+    if (/(sec|guard|medic|ops|audit|protect|cyber|defen)/.test(t)) return 'guardian';
     return 'architect';
   }
 
   async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true } = {}) {
     const bp = await generateAgentBlueprint(roleText);
-    const archetype = bp.archetype || 'architect';
+    const archetype = ['coder', 'architect', 'analyst', 'creative', 'guardian'].includes(bp.archetype)
+      ? bp.archetype
+      : pickArchetypeFromText(roleText);
+    const defaultPal = ARCHETYPE_DEFAULT_COLORS[archetype];
     const voiceDef = ARCHETYPE_VOICE_PROFILES[archetype] || ARCHETYPE_VOICE_PROFILES.architect;
     const greeting = `${bp.name} online and linked to the sandboxed agent mesh. Ready for ${bp.role} tasks and file builds.`;
     const newAgent = {
@@ -1330,8 +1333,8 @@ Return ONLY valid JSON with keys:
       role: bp.role || roleText,
       specialty: bp.specialty || roleText,
       archetype,
-      primaryColor: bp.primaryColor || '#56b4f9',
-      secondaryColor: bp.secondaryColor || '#38f2ff',
+      primaryColor: bp.primaryColor || defaultPal.p,
+      secondaryColor: bp.secondaryColor || defaultPal.s,
       symbolCount: bp.symbolCount || 4,
       voiceName: '',
       voicePitch: voiceDef.pitch,
@@ -1489,7 +1492,7 @@ ${peerList}
   }
 
   // ==========================================
-  // 5. CYBERNETIC HUMANOID BUST + CIRCUIT SHADER + FLOATING ROLE CARDS
+  // 5. ROLE-CUSTOMIZED CYBERNETIC 3D RIGS + CIRCUIT SHADERS
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
@@ -1548,7 +1551,8 @@ ${peerList}
     };
   }
 
-  function createCircuitOverlayTexture(glowHex) {
+  // Role-tailored circuit texture overlay
+  function createCircuitOverlayTexture(glowHex, archetype = 'architect') {
     const canvas = document.createElement('canvas');
     canvas.width = 512;
     canvas.height = 512;
@@ -1560,35 +1564,89 @@ ${peerList}
     ctx.shadowColor = glowHex;
     ctx.shadowBlur = 10;
 
-    ctx.lineWidth = 2.2;
-    for (let i = 0; i < 28; i++) {
-      const startX = (i * 37) % 512;
-      let x = startX;
-      let y = 512;
+    if (archetype === 'coder') {
+      // Dense orthogonal data-bus lines & binary nodes
+      ctx.lineWidth = 2.0;
+      for (let i = 0; i < 34; i++) {
+        let x = (i * 29) % 512;
+        let y = 512;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let seg = 0; seg < 6; seg++) {
+          y -= 38 + ((i * 13 + seg * 23) % 45);
+          ctx.lineTo(x, y);
+          x = (x + (seg % 2 === 0 ? 24 : -24) + 512) % 512;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.fillRect(x - 3, y - 3, 6, 6);
+      }
+    } else if (archetype === 'analyst') {
+      // Orbital rings, latitude grids & telemetry sine waves
+      ctx.lineWidth = 1.8;
+      for (let r = 40; r <= 220; r += 36) {
+        ctx.beginPath();
+        ctx.arc(256, 256, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.beginPath();
-      ctx.moveTo(x, y);
-      for (let seg = 0; seg < 5; seg++) {
-        y -= 45 + ((i * 19 + seg * 31) % 65);
-        ctx.lineTo(x, y);
-        const shift = ((i + seg) % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 10);
-        x = (x + shift + 512) % 512;
-        y -= 18;
-        ctx.lineTo(x, y);
+      for (let x = 0; x <= 512; x += 8) {
+        const y = 256 + Math.sin(x * 0.05) * 48;
+        x === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
       }
       ctx.stroke();
-
-      ctx.beginPath();
-      ctx.arc(x, y, 4.2, 0, Math.PI * 2);
-      ctx.fill();
+    } else if (archetype === 'creative') {
+      // Flowing Bezier harmonic ribbons & starburst nodes
+      ctx.lineWidth = 2.4;
+      for (let i = 0; i < 16; i++) {
+        const offset = i * 32;
+        ctx.beginPath();
+        ctx.moveTo(0, offset);
+        ctx.bezierCurveTo(170, (offset + 140) % 512, 340, (offset - 120 + 512) % 512, 512, offset);
+        ctx.stroke();
+      }
+    } else if (archetype === 'guardian') {
+      // Armored interlocking hexagonal lattice
+      ctx.lineWidth = 2.2;
+      const hexR = 28;
+      const dx = hexR * 1.5;
+      const dy = hexR * Math.sqrt(3);
+      for (let gx = 0; gx < 540; gx += dx) {
+        for (let gy = 0; gy < 540; gy += dy) {
+          const cy = gy + (Math.round(gx / dx) % 2) * (dy / 2);
+          ctx.beginPath();
+          for (let k = 0; k < 6; k++) {
+            const a = (k / 6) * Math.PI * 2;
+            const px = gx + Math.cos(a) * (hexR - 3);
+            const py = cy + Math.sin(a) * (hexR - 3);
+            k === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py);
+          }
+          ctx.closePath();
+          ctx.stroke();
+        }
+      }
+    } else {
+      // Architect: diagonal 45-degree structural PCB traces & compass rings
+      ctx.lineWidth = 2.2;
+      for (let i = 0; i < 28; i++) {
+        let x = (i * 37) % 512;
+        let y = 512;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        for (let seg = 0; seg < 5; seg++) {
+          y -= 45 + ((i * 19 + seg * 31) % 65);
+          ctx.lineTo(x, y);
+          const shift = ((i + seg) % 2 === 0 ? 1 : -1) * (18 + (i % 4) * 10);
+          x = (x + shift + 512) % 512;
+          y -= 18;
+          ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(x, y, 4.2, 0, Math.PI * 2);
+        ctx.fill();
+      }
     }
-
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(256, 280, 44, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(256, 280, 26, 0, Math.PI * 2);
-    ctx.stroke();
 
     const tex = new THREE.CanvasTexture(canvas);
     tex.wrapS = THREE.RepeatWrapping;
@@ -1748,20 +1806,25 @@ ${peerList}
     ctx.closePath();
   }
 
-  function buildSculptedHeadGeometry() {
+  function buildSculptedHeadGeometry(archetype = 'architect') {
     const geo = new THREE.SphereGeometry(0.42, 48, 48);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
 
+    // Subtle cranial & jawline silhouette differences per role
+    const widthScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
+    const heightScale = archetype === 'creative' ? 1.32 : archetype === 'guardian' ? 1.20 : 1.26;
+    const jawTaper = archetype === 'guardian' ? 0.24 : archetype === 'creative' ? 0.42 : 0.36;
+
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.y *= 1.26;
-      v.x *= 0.86;
+      v.y *= heightScale;
+      v.x *= widthScale;
       v.z *= 0.94;
 
       if (v.y < 0) {
         const jawT = Math.min(1, Math.abs(v.y) / 0.53);
-        v.x *= (1.0 - jawT * 0.36);
+        v.x *= (1.0 - jawT * jawTaper);
         if (v.z > 0) {
           v.z *= (1.0 - jawT * 0.14);
         } else {
@@ -1796,17 +1859,19 @@ ${peerList}
     return geo;
   }
 
-  function buildSculptedChestArmorGeometry() {
-    const geo = new THREE.CylinderGeometry(0.62, 0.44, 0.92, 48, 24, false);
+  function buildSculptedChestArmorGeometry(archetype = 'architect') {
+    const topRadius = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
+    const botRadius = archetype === 'guardian' ? 0.49 : 0.43;
+    const geo = new THREE.CylinderGeometry(topRadius, botRadius, 0.92, 48, 24, false);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
 
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.z *= 0.62;
+      v.z *= archetype === 'guardian' ? 0.68 : 0.62;
 
       const normY = (v.y + 0.46) / 0.92;
-      const shoulderFlare = 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.36;
+      const shoulderFlare = 0.85 + Math.sin(normY * Math.PI * 0.72) * (archetype === 'guardian' ? 0.44 : 0.36);
       v.x *= shoulderFlare;
 
       if (v.z > 0 && normY > 0.25 && normY < 0.92) {
@@ -1824,34 +1889,43 @@ ${peerList}
     return geo;
   }
 
-  const sharedHeadGeo = buildSculptedHeadGeometry();
-  const sharedChestGeo = buildSculptedChestArmorGeometry();
+  const headGeoCache = new Map();
+  const chestGeoCache = new Map();
+  function getHeadGeo(archetype) {
+    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
+    return headGeoCache.get(archetype);
+  }
+  function getChestGeo(archetype) {
+    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
+    return chestGeoCache.get(archetype);
+  }
 
   const agentRigs = new Map();
   const stageGroup = new THREE.Group();
   scene.add(stageGroup);
 
   function createAgentRig(agent) {
+    const archetype = agent.archetype || 'architect';
     const group = new THREE.Group();
     group.userData = { agentId: agent.id };
 
     const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
     const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
-    const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
+    const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff', archetype);
 
     const armorMat = new THREE.MeshPhysicalMaterial({
       color: pColor,
-      metalness: 0.22,
-      roughness: 0.18,
+      metalness: archetype === 'guardian' ? 0.45 : archetype === 'creative' ? 0.14 : 0.24,
+      roughness: archetype === 'creative' ? 0.12 : 0.20,
       clearcoat: 1.0,
       clearcoatRoughness: 0.12,
-      reflectivity: 0.9
+      reflectivity: 0.92
     });
 
     const darkFrameMat = new THREE.MeshStandardMaterial({
-      color: 0x111827,
-      metalness: 0.78,
-      roughness: 0.32
+      color: 0x0f172a,
+      metalness: 0.82,
+      roughness: 0.28
     });
 
     const circuitMat = new THREE.MeshBasicMaterial({
@@ -1866,16 +1940,26 @@ ${peerList}
       color: sColor
     });
 
-    // 1. HUMANOID HEAD
+    const visorGlassMat = new THREE.MeshPhysicalMaterial({
+      color: sColor,
+      transparent: true,
+      opacity: 0.34,
+      roughness: 0.1,
+      metalness: 0.1,
+      transmission: 0.4
+    });
+
+    // 1. HUMANOID HEAD + ARCHETYPE HEADGEAR
     const headPivot = new THREE.Group();
     headPivot.position.set(0, 0.78, 0.04);
     headPivot.userData = { agentId: agent.id };
 
-    const headMesh = new THREE.Mesh(sharedHeadGeo, armorMat);
+    const headGeo = getHeadGeo(archetype);
+    const headMesh = new THREE.Mesh(headGeo, armorMat);
     headMesh.userData = { agentId: agent.id };
     headPivot.add(headMesh);
 
-    const headCircuit = new THREE.Mesh(sharedHeadGeo, circuitMat);
+    const headCircuit = new THREE.Mesh(headGeo, circuitMat);
     headCircuit.scale.setScalar(1.006);
     headPivot.add(headCircuit);
 
@@ -1903,6 +1987,65 @@ ${peerList}
     rightEye.position.set(0.125, 0.03, 0.345);
     rightEye.rotation.y = 0.18;
     headPivot.add(leftEye, rightEye);
+
+    let headAccessory = null;
+
+    if (archetype === 'coder') {
+      // Sleek curved AR code-visor + dual dorsal data antennas
+      const visorGeo = new THREE.CylinderGeometry(0.37, 0.37, 0.11, 32, 1, true, -0.68, 1.36);
+      const visor = new THREE.Mesh(visorGeo, visorGlassMat);
+      visor.position.set(0, 0.03, 0.03);
+      headPivot.add(visor);
+
+      for (const side of [-1, 1]) {
+        const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.024, 0.34, 10), darkFrameMat);
+        antBase.position.set(side * 0.38, 0.24, -0.06);
+        antBase.rotation.z = -side * 0.14;
+        const antTip = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 10), eyeGlowMat);
+        antTip.position.set(side * 0.405, 0.41, -0.06);
+        headPivot.add(antBase, antTip);
+      }
+    } else if (archetype === 'analyst') {
+      // Precision optic scanner monocle over right eye + orbiting gyroscopic telemetry ring
+      const monocle = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.014, 12, 24), eyeGlowMat);
+      monocle.position.set(0.128, 0.03, 0.372);
+      monocle.rotation.y = 0.18;
+      const lens = new THREE.Mesh(new THREE.CircleGeometry(0.072, 24), visorGlassMat);
+      lens.position.set(0.128, 0.03, 0.374);
+      lens.rotation.y = 0.18;
+
+      const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 48), eyeGlowMat);
+      gyroRing.position.set(0, 0.16, 0);
+      gyroRing.rotation.x = Math.PI * 0.42;
+      gyroRing.rotation.y = 0.25;
+      headAccessory = gyroRing;
+      headPivot.add(monocle, lens, gyroRing);
+    } else if (archetype === 'creative') {
+      // Swept aerodynamic crest fin + dual floating harmonic prisms
+      const crestGeo = new THREE.BoxGeometry(0.045, 0.26, 0.56);
+      const crest = new THREE.Mesh(crestGeo, armorMat);
+      crest.position.set(0, 0.50, -0.04);
+      crest.rotation.x = -0.22;
+      const crestEdge = new THREE.Mesh(new THREE.BoxGeometry(0.052, 0.03, 0.58), eyeGlowMat);
+      crestEdge.position.set(0, 0.62, -0.06);
+      crestEdge.rotation.x = -0.22;
+      headPivot.add(crest, crestEdge);
+    } else if (archetype === 'guardian') {
+      // Heavy angular tactical brow shield + reinforced chin guard
+      const browGeo = new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7);
+      const brow = new THREE.Mesh(browGeo, darkFrameMat);
+      brow.position.set(0, 0.095, 0.04);
+      const chinGuard = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.14), darkFrameMat);
+      chinGuard.position.set(0, -0.44, 0.24);
+      headPivot.add(brow, chinGuard);
+    } else {
+      // Architect: Floating luminous crown halo above head
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 12, 48), eyeGlowMat);
+      halo.rotation.x = Math.PI / 2;
+      halo.position.set(0, 0.62, -0.02);
+      headAccessory = halo;
+      headPivot.add(halo);
+    }
 
     const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 12);
     mouthGeo.rotateZ(Math.PI / 2);
@@ -1933,24 +2076,27 @@ ${peerList}
     }
     group.add(neckGroup);
 
-    // 3. SCULPTED CHEST ARMOR & REACTOR CORE
+    // 3. SCULPTED CHEST ARMOR & ROLE-SPECIFIC CORE MODULE
     const torsoGroup = new THREE.Group();
     torsoGroup.position.set(0, -0.45, 0);
     torsoGroup.userData = { agentId: agent.id };
 
-    const chestMesh = new THREE.Mesh(sharedChestGeo, armorMat);
+    const chestGeo = getChestGeo(archetype);
+    const chestMesh = new THREE.Mesh(chestGeo, armorMat);
     chestMesh.userData = { agentId: agent.id };
     torsoGroup.add(chestMesh);
 
-    const chestCircuit = new THREE.Mesh(sharedChestGeo, circuitMat);
+    const chestCircuit = new THREE.Mesh(chestGeo, circuitMat);
     chestCircuit.scale.setScalar(1.008);
     torsoGroup.add(chestCircuit);
 
-    const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, 24), eyeGlowMat);
+    const coreSides = archetype === 'coder' ? 4 : archetype === 'analyst' ? 3 : archetype === 'guardian' ? 8 : 6;
+    const coreDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.03, coreSides), eyeGlowMat);
     coreDisc.rotation.x = Math.PI / 2;
+    if (archetype === 'coder') coreDisc.rotation.y = Math.PI / 4;
     coreDisc.position.set(0, 0.06, 0.38);
 
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 32), eyeGlowMat);
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, coreSides === 8 ? 8 : 32), eyeGlowMat);
     coreRing.position.set(0, 0.06, 0.385);
     torsoGroup.add(coreDisc, coreRing);
 
@@ -1958,22 +2104,46 @@ ${peerList}
     waistMesh.position.set(0, -0.58, -0.02);
     torsoGroup.add(waistMesh);
 
-    // 4. SHOULDER PAULDRONS & ARMS
+    // 4. ROLE-TAILORED SHOULDER PAULDRONS & DORSAL WINGS/FINS
     for (const side of [-1, 1]) {
+      const shoulderOffset = archetype === 'guardian' ? 0.76 : 0.68;
       const shoulderJoint = new THREE.Mesh(new THREE.SphereGeometry(0.16, 18, 18), darkFrameMat);
-      shoulderJoint.position.set(side * 0.68, 0.26, -0.02);
+      shoulderJoint.position.set(side * shoulderOffset, 0.26, -0.02);
 
-      const pauldronGeo = new THREE.SphereGeometry(0.24, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62);
+      const pauldronRadius = archetype === 'guardian' ? 0.29 : archetype === 'creative' ? 0.20 : 0.24;
+      const pauldronGeo = new THREE.SphereGeometry(pauldronRadius, 24, 20, 0, Math.PI * 2, 0, Math.PI * 0.62);
       const pauldron = new THREE.Mesh(pauldronGeo, armorMat);
-      pauldron.position.set(side * 0.76, 0.28, -0.02);
-      pauldron.rotation.z = -side * 0.42;
+      pauldron.position.set(side * (shoulderOffset + 0.08), 0.28, -0.02);
+      pauldron.rotation.z = -side * (archetype === 'guardian' ? 0.55 : 0.42);
+
+      // Role-specific dorsal/shoulder hardware
+      if (archetype === 'architect') {
+        // Swept telemetry collar fins
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.22), armorMat);
+        wing.position.set(side * 0.56, 0.52, -0.22);
+        wing.rotation.z = -side * 0.38;
+        wing.rotation.x = -0.25;
+        torsoGroup.add(wing);
+      } else if (archetype === 'creative') {
+        // Layered kinetic shoulder blades
+        const blade = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.46, 4), eyeGlowMat);
+        blade.position.set(side * 0.88, 0.44, -0.06);
+        blade.rotation.z = -side * 0.68;
+        torsoGroup.add(blade);
+      } else if (archetype === 'guardian') {
+        // Heavy reactive armor plates on shoulders
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.34), darkFrameMat);
+        plate.position.set(side * 0.94, 0.30, 0);
+        plate.rotation.z = -side * 0.25;
+        torsoGroup.add(plate);
+      }
 
       const bicepStrut = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.46, 16), darkFrameMat);
-      bicepStrut.position.set(side * 0.80, -0.06, -0.02);
+      bicepStrut.position.set(side * (shoulderOffset + 0.12), -0.06, -0.02);
       bicepStrut.rotation.z = side * 0.08;
 
       const armArmor = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.32, 20), armorMat);
-      armArmor.position.set(side * 0.81, -0.12, 0.01);
+      armArmor.position.set(side * (shoulderOffset + 0.13), -0.12, 0.01);
       armArmor.rotation.z = side * 0.08;
 
       torsoGroup.add(shoulderJoint, pauldron, bicepStrut, armArmor);
@@ -2001,7 +2171,7 @@ ${peerList}
 
     for (let i = 0; i < count; i++) {
       const slot = cardSlots[i];
-      const cardTex = createRoleSymbolCardTexture(agent.archetype, i, agent.primaryColor, agent.secondaryColor || '#38f2ff');
+      const cardTex = createRoleSymbolCardTexture(archetype, i, agent.primaryColor, agent.secondaryColor || '#38f2ff');
       const cardMat = new THREE.MeshBasicMaterial({
         map: cardTex,
         transparent: true,
@@ -2030,8 +2200,9 @@ ${peerList}
       cards.push({ mesh: cardMesh, line: traceLine, elbowPt, startPt, sideSign });
     }
 
-    // 6. HOLOGRAPHIC PEDESTAL RING
-    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 48);
+    // 6. HOLOGRAPHIC PEDESTAL RING (distinct polygon segments per archetype)
+    const pedestalSegs = archetype === 'guardian' ? 6 : archetype === 'coder' ? 4 : archetype === 'analyst' ? 3 : 48;
+    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, pedestalSegs);
     pedestalGeo.rotateX(-Math.PI / 2);
     const pedestalMat = new THREE.MeshBasicMaterial({
       color: sColor,
@@ -2048,7 +2219,9 @@ ${peerList}
 
     return {
       group,
+      archetype,
       headPivot,
+      headAccessory,
       torsoGroup,
       leftEye,
       rightEye,
@@ -2073,7 +2246,9 @@ ${peerList}
       if (!validIds.has(id)) {
         stageGroup.remove(rig.group);
         rig.group.traverse(obj => {
-          if (obj.geometry) obj.geometry.dispose();
+          if (obj.geometry && !headGeoCache.has(rig.archetype) && !chestGeoCache.has(rig.archetype)) {
+            obj.geometry.dispose();
+          }
           if (obj.material) {
             if (obj.material.map) obj.material.map.dispose();
             obj.material.dispose();
@@ -2197,6 +2372,10 @@ ${peerList}
       }
       rig.torsoGroup.rotation.y = Math.sin(t * 0.6 + agentIdx) * 0.05 * (1.0 - rig.sleepLerp);
 
+      if (rig.headAccessory && !agent.sleeping) {
+        rig.headAccessory.rotation.z += 0.012;
+      }
+
       const currentGlow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
       if (isThinking || isSpeaking) {
         currentGlow.lerp(whiteFlash, 0.25 + localSpeech * 0.35);
@@ -2213,6 +2392,7 @@ ${peerList}
       const coreScale = 1.0 + (isThinking ? 0.14 * Math.sin(t * 10) : localSpeech * 0.18);
       rig.coreRing.scale.setScalar(coreScale);
       rig.coreRing.rotation.z += (agent.sleeping ? 0.002 : 0.015);
+      rig.pedestal.rotation.y += (agent.sleeping ? 0.001 : 0.006);
 
       rig.circuitMat.opacity = (0.72 + localSpeech * 0.25) * (1.0 - rig.sleepLerp * 0.8);
       rig.traceMat.opacity = (isSelected ? 0.72 : 0.38) * (1.0 - rig.sleepLerp * 0.82);
@@ -2482,7 +2662,7 @@ ${peerList}
     rimLight.color.set(agent.secondaryColor || '#38f2ff');
     document.documentElement.style.setProperty('--accent', agent.primaryColor);
     hudName.textContent = agent.name;
-    hudRole.textContent = `${agent.role} • ${agent.specialty}`;
+    hudRole.textContent = `${agent.role} (${agent.archetype.toUpperCase()}) • ${agent.specialty}`;
     syncVoiceControlsUI(agent);
     setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
     renderTabs();
