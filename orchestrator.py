@@ -2,43 +2,29 @@ import json
 import os
 
 class AgentOrchestrator:
-    """
-    The System Kernel for BotLife. 
-    Loads agent manifests and injects specific instructions into the LLM context.
-    """
-    def __init__(self, manifest_path='instruction/agents/manifest.json'):
-        self.base_path = os.path.dirname(os.path.abspath(__file__))
-        self.manifest_path = os.path.join(self.base_path, manifest_path)
+    def __init__(self, manifest_path):
+        self.manifest_path = manifest_path
         self._cache = {}
-        
+        self.agents = self._load_manifest()
+
+    def _load_manifest(self):
+        if not os.path.exists(self.manifest_path):
+            raise FileNotFoundError(f"Manifest not found at {self.manifest_path}")
         with open(self.manifest_path, 'r') as f:
-            self.manifest = json.load(f)
-            
+            return {a['id']: a['path'] for a in json.load(f).get('agents', [])}
+
     def list_agents(self):
-        """Returns a list of all available agent IDs."""
-        return [a['id'] for a in self.manifest.get('agents', [])]
+        return list(self.agents.keys())
 
     def get_agent_prompt(self, agent_id):
-        """Retrieves and caches the instruction file for a specific agent."""
-        if agent_id in self._cache:
-            return self._cache[agent_id]
-
-        agent_info = next((a for a in self.manifest.get('agents', []) if a['id'] == agent_id), None)
-        if not agent_info:
-            return f"Error: Agent '{agent_id}' not found."
-            
-        instruction_path = os.path.join(self.base_path, agent_info['path'])
+        if agent_id not in self.agents:
+            raise ValueError(f"Agent '{agent_id}' not found in manifest.")
         
-        try:
-            with open(instruction_path, 'r') as f:
-                prompt = f.read()
-                self._cache[agent_id] = prompt
-                return prompt
-        except Exception as e:
-            return f"Error: Could not load instruction file for '{agent_id}': {str(e)}"
-
-if __name__ == "__main__":
-    # Quick verification test
-    orchestrator = AgentOrchestrator()
-    print("--- BotLife Orchestrator Initialized ---")
-    print(f"Loaded {len(orchestrator.manifest['agents'])} agents.")
+        if agent_id not in self._cache:
+            path = self.agents[agent_id]
+            if not os.path.exists(path):
+                raise FileNotFoundError(f"Instruction file for '{agent_id}' missing at {path}")
+            with open(path, 'r') as f:
+                self._cache[agent_id] = f.read()
+        
+        return self._cache[agent_id]
