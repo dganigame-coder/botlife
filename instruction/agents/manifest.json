@@ -1,10 +1,28 @@
 {
-  "version": "1.0.0",
   "agents": [
-    { "id": "architect", "path": "instruction/agents/architect.md" },
-    { "id": "cipher_warden", "path": "instruction/agents/cipher_warden.md" },
-    { "id": "nexus_link", "path": "instruction/agents/nexus_link.md" },
-    { "id": "quantum_sentinel", "path": "instruction/agents/quantum_sentinel.md" },
-    { "id": "doc_specialist", "path": "instruction/agents/doc_specialist.md" }
+    {
+      "id": "prime",
+      "name": "Architect Prime",
+      "role": "Lead System Architect",
+      "path": "instruction/agents/prime.md"
+    },
+    {
+      "id": "cipher_warden",
+      "name": "Cipher Warden",
+      "role": "Security Specialist",
+      "path": "instruction/agents/cipher_warden.md"
+    },
+    {
+      "id": "doc_specialist",
+      "name": "Doc Specialist",
+      "role": "Documentation Lead",
+      "path": "instruction/agents/doc_specialist.md"
+    },
+    {
+      "id": "quantum_sentinel",
+      "name": "Quantum Sentinel",
+      "role": "Logic/Test Specialist",
+      "path": "instruction/agents/quantum_sentinel.md"
+    }
   ]
 }
