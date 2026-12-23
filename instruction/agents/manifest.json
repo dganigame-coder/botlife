@@ -1,5 +1,4 @@
 {
-  "project": "botlife",
   "version": "1.0.0",
   "agents": {
     "architect": "instruction/agents/architect.md",
