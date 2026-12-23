@@ -1,0 +1,10 @@
+{
+  "project": "botlife",
+  "version": "1.0.0",
+  "agents": {
+    "architect": "instruction/agents/architect.md",
+    "cipher_warden": "instruction/agents/cipher_warden.md",
+    "nexus_link": "instruction/agents/nexus_link.md",
+    "quantum_sentinel": "instruction/agents/quantum_sentinel.md"
+  }
+}
