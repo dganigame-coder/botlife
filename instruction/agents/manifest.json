@@ -1,10 +1,10 @@
 {
   "version": "1.0.0",
-  "agents": {
-    "architect": "instruction/agents/architect.md",
-    "cipher_warden": "instruction/agents/cipher_warden.md",
-    "nexus_link": "instruction/agents/nexus_link.md",
-    "quantum_sentinel": "instruction/agents/quantum_sentinel.md",
-    "doc_specialist": "instruction/agents/doc_specialist.md"
-  }
+  "agents": [
+    { "id": "architect", "path": "instruction/agents/architect.md" },
+    { "id": "cipher_warden", "path": "instruction/agents/cipher_warden.md" },
+    { "id": "nexus_link", "path": "instruction/agents/nexus_link.md" },
+    { "id": "quantum_sentinel", "path": "instruction/agents/quantum_sentinel.md" },
+    { "id": "doc_specialist", "path": "instruction/agents/doc_specialist.md" }
+  ]
 }
