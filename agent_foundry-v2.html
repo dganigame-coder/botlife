@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Agent Foundry 3D — Multi-Project, Multi-Provider & Token-Optimized GitHub</title>
+  <title>Agent Foundry 3D — Humanized / Cybernetic Toggle, Multi-Project & Token-Optimized</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
@@ -84,22 +84,10 @@
       color: #060a12;
       border-color: var(--accent);
     }
-    button.groq-btn {
-      border-color: rgba(249, 115, 22, 0.55);
-      color: #fdba74;
-    }
-    button.groq-btn:hover:not(:disabled) {
-      background: rgba(249, 115, 22, 0.2);
-      border-color: var(--groq);
-    }
-    button.gh-btn {
-      border-color: rgba(168, 85, 247, 0.6);
-      color: #d8b4fe;
-    }
-    button.gh-btn:hover:not(:disabled) {
-      background: rgba(168, 85, 247, 0.2);
-      border-color: var(--gh);
-    }
+    button.groq-btn { border-color: rgba(249, 115, 22, 0.55); color: #fdba74; }
+    button.groq-btn:hover:not(:disabled) { background: rgba(249, 115, 22, 0.2); border-color: var(--groq); }
+    button.gh-btn { border-color: rgba(168, 85, 247, 0.6); color: #d8b4fe; }
+    button.gh-btn:hover:not(:disabled) { background: rgba(168, 85, 247, 0.2); border-color: var(--gh); }
     button.danger:hover { border-color: var(--danger); color: var(--danger); }
     button.active-toggle {
       border-color: var(--success);
@@ -631,6 +619,7 @@
       <label for="agentProjectSelect">🗂 Proj:</label>
       <select id="agentProjectSelect" title="Move this agent to another project"></select>
       <button type="button" id="cloneAgentBtn" style="padding: 2px 6px; font-size: 0.68rem;" title="Duplicate this specialist into the current project">⧉ Clone</button>
+      <button type="button" id="avatarStyleBtn" class="active-toggle" style="padding: 2px 7px; font-size: 0.68rem;" title="Toggle 3D avatar between Humanized and Cybernetic armor">🧍 Human</button>
 
       <label for="agentEngineSelect">🧠 Engine:</label>
       <select id="agentEngineSelect" title="Assign Gemini or Groq LPU model"></select>
@@ -679,7 +668,7 @@
   // ==========================================
   // 1. MULTI-PROJECT, MULTI-PROVIDER & GITHUB STATE
   // ==========================================
-  const STORAGE_KEY = 'gemini_foundry_agents_v10';
+  const STORAGE_KEY = 'gemini_foundry_agents_v11';
   const GROQ_BASE = 'https://api.groq.com/openai/v1';
   const GH_BASE = 'https://api.github.com';
   const GROQ_NON_CHAT_KEYWORDS = ['whisper', 'orpheus', 'guard', 'safeguard', 'tts', 'embed'];
@@ -725,6 +714,7 @@
       role: 'Lead System Architect',
       specialty: 'Orchestration, GitHub repo inspection, bug fixes & multi-provider routing',
       archetype: 'architect',
+      visualStyle: 'human',
       isLead: true,
       cleanPerTask: false,
       capabilities: ['gh_read', 'gh_commit', 'gh_test', 'mesh', 'artifacts'],
@@ -740,7 +730,7 @@
       status: 'IDLE',
       systemPrompt: 'You are Architect Prime, the Lead System Architect. Coordinate specialists strictly when a concrete deliverable requires isolation. Diagnose bugs carefully and emit permission-gated GitHub commits or test runs only when needed.',
       history: [
-        { role: 'model', text: 'Architect Prime online (v10 Token-Optimized). Old GitHub file reads are auto-pruned from history, non-lead specialists use strict output contracts, and ephemeral Clean/Task mode is available for Crisis, QA, and Release agents.' }
+        { role: 'model', text: 'Architect Prime online (v11). Use the 🧍 Human / 🤖 Cyber toggle button in the toolbar to switch any agent\'s 3D look live between Humanized and Cybernetic armor.' }
       ]
     }
   ];
@@ -758,6 +748,7 @@
   function loadSavedState() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY)
+        || localStorage.getItem('gemini_foundry_agents_v10')
         || localStorage.getItem('gemini_foundry_agents_v9')
         || localStorage.getItem('gemini_foundry_agents_v8');
       if (raw) {
@@ -776,6 +767,7 @@
             a.isLead = typeof a.isLead === 'boolean' ? a.isLead : (idx === 0 || a.archetype === 'architect');
             a.cleanPerTask = typeof a.cleanPerTask === 'boolean' ? a.cleanPerTask : /(crisis|triage|qa|release)/i.test(a.role || '');
             a.capabilities = Array.isArray(a.capabilities) ? a.capabilities : inferCapabilities(a.role, a.isLead);
+            a.visualStyle = (a.visualStyle === 'cyber') ? 'cyber' : 'human';
             const def = ARCHETYPE_VOICE_PROFILES[a.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
             if (typeof a.voiceName !== 'string') a.voiceName = '';
             if (typeof a.voicePitch !== 'number') a.voicePitch = def.pitch;
@@ -829,10 +821,7 @@
   const saveStatusEl = document.getElementById('saveStatus');
   function persistAgents() {
     try {
-      const serializable = state.agents.map(a => ({
-        ...a,
-        status: a.sleeping ? 'SLEEPING' : 'IDLE'
-      }));
+      const serializable = state.agents.map(a => ({ ...a, status: a.sleeping ? 'SLEEPING' : 'IDLE' }));
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         projects: state.projects,
         activeProjectId: state.activeProjectId,
@@ -954,14 +943,8 @@
     state.activeProjectId = projectId;
     renderProjectSelectors();
     const visible = getVisibleAgents();
-    if (visible.length > 0 && !visible.some(a => a.id === state.activeAgentId)) {
-      switchAgent(visible[0].id);
-    } else {
-      renderTabs();
-      renderRoster();
-      syncStageRigs();
-      persistAgents();
-    }
+    if (visible.length > 0 && !visible.some(a => a.id === state.activeAgentId)) switchAgent(visible[0].id);
+    else { renderTabs(); renderRoster(); syncStageRigs(); persistAgents(); }
   }
 
   projectSelect.addEventListener('change', () => switchProject(projectSelect.value));
@@ -977,10 +960,7 @@
   });
 
   document.getElementById('deleteProjectBtn').addEventListener('click', () => {
-    if (state.activeProjectId === 'ALL' || state.projects.length <= 1) {
-      alert('Cannot delete the last remaining project.');
-      return;
-    }
+    if (state.activeProjectId === 'ALL' || state.projects.length <= 1) { alert('Cannot delete the last remaining project.'); return; }
     const proj = getActiveProject();
     if (!confirm(`Delete project "${proj.name}"? Its agents will be moved to "${state.projects[0].name}".`)) return;
     const fallbackId = state.projects.find(p => p.id !== proj.id).id;
@@ -1520,8 +1500,8 @@ Return ONLY valid JSON with keys:
 - "role": clean role label
 - "specialty": 6-word summary
 - "archetype": closest match from ["coder", "architect", "analyst", "creative", "guardian"]
-- "primaryColor": armor hex color
-- "secondaryColor": visor glow hex color
+- "primaryColor": jacket accent hex color
+- "secondaryColor": iris/badge glow hex color
 - "symbolCount": integer 4 to 6
 - "systemPrompt": concise 1-sentence instruction focused strictly on concrete deliverables.`;
 
@@ -1562,6 +1542,7 @@ Return ONLY valid JSON with keys:
       role: bp.role || roleText,
       specialty: bp.specialty || roleText,
       archetype,
+      visualStyle: 'human',
       isLead,
       cleanPerTask: /(crisis|triage|qa|release)/i.test(roleText),
       capabilities: inferCapabilities(roleText, isLead),
@@ -1615,7 +1596,6 @@ Return ONLY valid JSON with keys:
       parts.push(`\n[LOCAL ARTIFACTS]: [[FILE: path]]...[[/FILE]] | [[PDF: name.pdf]]...[[/PDF]] | [[ZIP: name.zip]] === file === ... [[/ZIP]]`);
     }
 
-    // Only Lead agents with 'mesh' capability receive SPAWN/DELEGATE instructions
     if (agent.isLead && state.agentMeshEnabled && caps.includes('mesh')) {
       const projectPeers = state.agents.filter(a => a.id !== agent.id && a.projectId === agent.projectId);
       const peerList = projectPeers.length > 0
@@ -1636,7 +1616,6 @@ ${peerList}
     return parts.join('\n');
   }
 
-  // Token-saving history builder: keeps full [GitHub File/Tree] ONLY in the very latest user message
   function buildTrimmedHistoryForApi(agent) {
     const raw = agent.history
       .filter(m => m.role === 'user' || m.role === 'model')
@@ -1751,7 +1730,7 @@ ${peerList}
   }
 
   // ==========================================
-  // 8. 3D AMPHITHEATER STAGE & ZOOM CONTROLS
+  // 8. HUMANIZED / CYBERNETIC 3D AMPHITHEATER STAGE & ZOOM
   // ==========================================
   const container = document.getElementById('webgl-container');
   const scene = new THREE.Scene();
@@ -1762,7 +1741,7 @@ ${peerList}
   renderer.setSize(container.clientWidth, container.clientHeight);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.15;
+  renderer.toneMappingExposure = 1.12;
   container.appendChild(renderer.domElement);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -1805,12 +1784,16 @@ ${peerList}
   document.getElementById('focusActiveBtn').addEventListener('click', focusActiveAgentCamera);
   controls.addEventListener('start', () => { desiredCameraPos = null; desiredControlsTarget = null; });
 
-  scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
-  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
-  keyLight.position.set(3.5, 6, 5);
+  scene.add(new THREE.AmbientLight(0xf1e8df, 0.72));
+  const keyLight = new THREE.DirectionalLight(0xfff6eb, 2.0);
+  keyLight.position.set(3.2, 5.5, 5.2);
   scene.add(keyLight);
 
-  const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 24);
+  const fillLight = new THREE.DirectionalLight(0xc8dcf8, 0.75);
+  fillLight.position.set(-4.0, 2.5, 3.0);
+  scene.add(fillLight);
+
+  const rimLight = new THREE.PointLight(0x38f2ff, 2.4, 24);
   rimLight.position.set(0, 2.5, -2.5);
   scene.add(rimLight);
 
@@ -1832,26 +1815,6 @@ ${peerList}
 
   function triggerRelayVisual(fromId, toId, durationMs = 2600) {
     state.activeRelayBeam = { fromId, toId, startTime: performance.now(), expiresAt: performance.now() + durationMs };
-  }
-
-  function createCircuitOverlayTexture(glowHex) {
-    const canvas = document.createElement('canvas');
-    canvas.width = 512; canvas.height = 512;
-    const ctx = canvas.getContext('2d');
-    ctx.strokeStyle = glowHex; ctx.fillStyle = glowHex; ctx.shadowColor = glowHex; ctx.shadowBlur = 10;
-    ctx.lineWidth = 2.1;
-    for (let i = 0; i < 30; i++) {
-      let x = (i * 37) % 512, y = 512;
-      ctx.beginPath(); ctx.moveTo(x, y);
-      for (let seg = 0; seg < 5; seg++) {
-        y -= 42 + ((i * 19 + seg * 31) % 60); ctx.lineTo(x, y);
-        x = (x + ((i + seg) % 2 === 0 ? 1 : -1) * 24 + 512) % 512; y -= 16; ctx.lineTo(x, y);
-      }
-      ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
-    return tex;
   }
 
   function createRoleSymbolCardTexture(archetype, symbolIndex, glowHex) {
@@ -1880,18 +1843,33 @@ ${peerList}
     return tex;
   }
 
+  const HUMAN_PALETTES = {
+    architect: { skin: 0xf1c7a5, hair: 0x2c221e, jacket: 0x1e293b, shirt: 0xe2e8f0 },
+    coder:     { skin: 0xe8be9e, hair: 0x18181b, jacket: 0x0f172a, shirt: 0xcbd5e1 },
+    analyst:   { skin: 0xd9a784, hair: 0x3b2820, jacket: 0x1e1b4b, shirt: 0xf1f5f9 },
+    creative:  { skin: 0xf5d0b5, hair: 0x5c3a21, jacket: 0x27272a, shirt: 0xfef3c7 },
+    guardian:  { skin: 0xc68e68, hair: 0x141414, jacket: 0x1c1917, shirt: 0xd6d3d1 }
+  };
+
   function buildSculptedHeadGeometry(archetype = 'architect') {
-    const geo = new THREE.SphereGeometry(0.42, 40, 40);
+    const geo = new THREE.SphereGeometry(0.41, 40, 40);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
-    const wScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
-    const hScale = archetype === 'creative' ? 1.32 : archetype === 'guardian' ? 1.20 : 1.26;
+    const wScale = archetype === 'guardian' ? 0.90 : archetype === 'creative' ? 0.80 : 0.84;
+    const hScale = archetype === 'creative' ? 1.24 : archetype === 'guardian' ? 1.16 : 1.20;
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.y *= hScale; v.x *= wScale; v.z *= 0.94;
+      v.y *= hScale; v.x *= wScale; v.z *= 0.92;
       if (v.y < 0) {
-        const jawT = Math.min(1, Math.abs(v.y) / 0.53);
-        v.x *= (1.0 - jawT * 0.34); v.z *= (1.0 - jawT * (v.z > 0 ? 0.14 : 0.42));
+        const jawT = Math.min(1, Math.abs(v.y) / 0.50);
+        v.x *= (1.0 - jawT * 0.36);
+        v.z *= (1.0 - jawT * (v.z > 0 ? 0.10 : 0.38));
+      }
+      if (v.z > 0.2 && v.y > -0.05 && v.y < 0.14) {
+        const socketX = Math.abs(v.x) - 0.13;
+        if (Math.abs(socketX) < 0.08 && v.y > 0.01 && v.y < 0.10) {
+          v.z -= 0.025;
+        }
       }
       pos.setXYZ(i, v.x, v.y, v.z);
     }
@@ -1900,126 +1878,70 @@ ${peerList}
   }
 
   function buildSculptedChestArmorGeometry(archetype = 'architect') {
-    const topR = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
-    const geo = new THREE.CylinderGeometry(topR, 0.44, 0.92, 40, 20, false);
+    const topR = archetype === 'guardian' ? 0.62 : archetype === 'creative' ? 0.48 : 0.54;
+    const geo = new THREE.CylinderGeometry(topR, 0.41, 0.96, 36, 16, false);
     const pos = geo.attributes.position;
     const v = new THREE.Vector3();
     for (let i = 0; i < pos.count; i++) {
       v.fromBufferAttribute(pos, i);
-      v.z *= 0.64;
-      const normY = (v.y + 0.46) / 0.92;
-      v.x *= 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.38;
+      v.z *= 0.58;
+      const normY = (v.y + 0.48) / 0.96;
+      const shoulderCurve = 0.88 + Math.sin(normY * Math.PI * 0.78) * 0.34;
+      v.x *= shoulderCurve;
+      if (normY > 0.86) v.y -= (Math.abs(v.x) / topR) * 0.08;
       pos.setXYZ(i, v.x, v.y, v.z);
     }
     geo.computeVertexNormals();
     return geo;
   }
 
-  const headGeoCache = new Map();
-  const chestGeoCache = new Map();
-  const agentRigs = new Map();
-  const stageGroup = new THREE.Group();
-  scene.add(stageGroup);
+  function buildStylizedHair(archetype, hairMat, accentMat) {
+    const hairGroup = new THREE.Group();
+    const capGeo = new THREE.SphereGeometry(0.435, 32, 24, 0, Math.PI * 2, 0, Math.PI * 0.58);
+    capGeo.scale(archetype === 'guardian' ? 0.91 : archetype === 'creative' ? 0.82 : 0.86, 1.18, 0.95);
+    const cap = new THREE.Mesh(capGeo, hairMat);
+    cap.position.set(0, 0.07, -0.025);
+    cap.rotation.x = -0.14;
+    hairGroup.add(cap);
 
-  function createAgentRig(agent) {
-    const archetype = agent.archetype || 'architect';
-    const group = new THREE.Group();
-    group.userData = { agentId: agent.id };
-
-    const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
-    const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
-    const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
-
-    const armorMat = new THREE.MeshPhysicalMaterial({ color: pColor, metalness: 0.28, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12 });
-    const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.28 });
-    const circuitMat = new THREE.MeshBasicMaterial({ map: circuitTex, transparent: true, opacity: agent.sleeping ? 0.15 : 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
-    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
-    const visorGlassMat = new THREE.MeshPhysicalMaterial({ color: sColor, transparent: true, opacity: 0.34, roughness: 0.1 });
-
-    const headPivot = new THREE.Group();
-    headPivot.position.set(0, 0.78, 0.04);
-    headPivot.userData = { agentId: agent.id };
-
-    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
-    const headGeo = headGeoCache.get(archetype);
-    const headMesh = new THREE.Mesh(headGeo, armorMat);
-    headMesh.userData = { agentId: agent.id };
-    headPivot.add(headMesh);
-
-    const headCircuit = new THREE.Mesh(headGeo, circuitMat);
-    headCircuit.scale.setScalar(1.006);
-    headPivot.add(headCircuit);
-
-    const eyeGeo = new THREE.SphereGeometry(0.046, 14, 14);
-    eyeGeo.scale(1.45, 0.55, 0.65);
-    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat); leftEye.position.set(-0.125, 0.03, 0.355);
-    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat); rightEye.position.set(0.125, 0.03, 0.355);
-    headPivot.add(leftEye, rightEye);
-
-    let headAccessory = null;
-    if (archetype === 'coder') {
-      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.11, 28, 1, true, -0.68, 1.36), visorGlassMat);
-      visor.position.set(0, 0.03, 0.03); headPivot.add(visor);
+    if (archetype === 'creative') {
+      const lockGeo = new THREE.CapsuleGeometry(0.08, 0.34, 8, 12);
+      const leftLock = new THREE.Mesh(lockGeo, hairMat); leftLock.position.set(-0.27, 0.02, 0.10); leftLock.rotation.z = 0.25;
+      const rightLock = new THREE.Mesh(lockGeo, hairMat); rightLock.position.set(0.27, 0.02, 0.10); rightLock.rotation.z = -0.25;
+      const fringe = new THREE.Mesh(new THREE.CapsuleGeometry(0.065, 0.28, 8, 12), hairMat);
+      fringe.position.set(0.06, 0.37, 0.24); fringe.rotation.set(0.3, 0.2, 1.25);
+      hairGroup.add(leftLock, rightLock, fringe);
     } else if (archetype === 'analyst') {
-      const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 40), eyeGlowMat);
-      gyroRing.position.set(0, 0.16, 0); gyroRing.rotation.x = Math.PI * 0.42;
-      headAccessory = gyroRing; headPivot.add(gyroRing);
-    } else if (archetype === 'creative') {
-      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.56), armorMat);
-      crest.position.set(0, 0.50, -0.04); headPivot.add(crest);
+      const bun = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 16), hairMat); bun.position.set(0, 0.34, -0.36);
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.015, 8, 24), accentMat);
+      band.position.set(0, 0.32, -0.31); band.rotation.x = 0.6;
+      hairGroup.add(bun, band);
+    } else if (archetype === 'coder') {
+      const quiff = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.28), hairMat);
+      quiff.position.set(0, 0.44, 0.18); quiff.rotation.x = -0.25;
+      hairGroup.add(quiff);
     } else if (archetype === 'guardian') {
-      const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7), darkFrameMat);
-      brow.position.set(0, 0.095, 0.04); headPivot.add(brow);
+      const topFade = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.33, 0.10, 20), hairMat);
+      topFade.scale.set(0.95, 1, 1.05); topFade.position.set(0, 0.43, 0.0);
+      hairGroup.add(topFade);
     } else {
-      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 10, 40), eyeGlowMat);
-      halo.rotation.x = Math.PI / 2; halo.position.set(0, 0.62, -0.02);
-      headAccessory = halo; headPivot.add(halo);
+      for (let i = -1; i <= 1; i++) {
+        const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.068, 0.26, 8, 12), hairMat);
+        wave.position.set(i * 0.12, 0.43, 0.12 - Math.abs(i) * 0.03);
+        wave.rotation.set(1.15, i * -0.18, 0.1);
+        hairGroup.add(wave);
+      }
     }
+    return hairGroup;
+  }
 
-    const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 10);
-    mouthGeo.rotateZ(Math.PI / 2);
-    const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
-    mouthMesh.position.set(0, -0.245, 0.355);
-    headPivot.add(mouthMesh);
-    group.add(headPivot);
-
-    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 16), darkFrameMat);
-    neckCore.position.set(0, 0.18, -0.02);
-    group.add(neckCore);
-
-    const torsoGroup = new THREE.Group();
-    torsoGroup.position.set(0, -0.45, 0);
-    torsoGroup.userData = { agentId: agent.id };
-
-    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
-    const chestGeo = chestGeoCache.get(archetype);
-    const chestMesh = new THREE.Mesh(chestGeo, armorMat);
-    chestMesh.userData = { agentId: agent.id };
-    torsoGroup.add(chestMesh);
-
-    const chestCircuit = new THREE.Mesh(chestGeo, circuitMat);
-    chestCircuit.scale.setScalar(1.008);
-    torsoGroup.add(chestCircuit);
-
-    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 28), eyeGlowMat);
-    coreRing.position.set(0, 0.06, 0.39);
-    torsoGroup.add(coreRing);
-
-    for (const side of [-1, 1]) {
-      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
-      pauldron.position.set(side * 0.75, 0.28, -0.02); pauldron.rotation.z = -side * 0.45;
-      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.36, 14), armorMat);
-      arm.position.set(side * 0.80, -0.10, 0.01); arm.rotation.z = side * 0.08;
-      torsoGroup.add(pauldron, arm);
-    }
-    group.add(torsoGroup);
-
+  function attachCardsAndPedestal(group, agent, archetype, sColor) {
     const cards = [];
     const cardSlots = [
       { x: -1.18, y: 0.72, z: 0.12 }, { x: 1.18, y: 0.72, z: 0.12 },
       { x: -1.24, y: -0.22, z: 0.18 }, { x: 1.24, y: -0.22, z: 0.18 }
     ];
-    const traceMat = new THREE.LineBasicMaterial({ color: sColor, transparent: true, opacity: 0.65 });
+    const traceMat = new THREE.LineBasicMaterial({ color: sColor, transparent: true, opacity: 0.52 });
     for (let i = 0; i < 4; i++) {
       const slot = cardSlots[i];
       const cardMesh = new THREE.Mesh(
@@ -2029,7 +1951,7 @@ ${peerList}
       cardMesh.position.set(slot.x, slot.y, slot.z);
       cardMesh.userData = { agentId: agent.id, baseX: slot.x, baseY: slot.y, baseZ: slot.z, phase: i * 1.15 };
       const sideSign = slot.x < 0 ? -1 : 1;
-      const startPt = new THREE.Vector3(sideSign * 0.55, -0.35, 0.05);
+      const startPt = new THREE.Vector3(sideSign * 0.52, -0.35, 0.05);
       const elbowPt = new THREE.Vector3(slot.x * 0.76, slot.y, slot.z * 0.5);
       const endPt = new THREE.Vector3(slot.x - sideSign * 0.22, slot.y, slot.z);
       const traceLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([startPt, elbowPt, endPt]), traceMat);
@@ -2046,14 +1968,269 @@ ${peerList}
     pedestalMesh.position.y = -1.58;
     group.add(pedestalMesh);
 
+    return { cards, traceMat, pedestal: pedestalMesh };
+  }
+
+  const headGeoCache = new Map();
+  const chestGeoCache = new Map();
+  const agentRigs = new Map();
+  const stageGroup = new THREE.Group();
+  scene.add(stageGroup);
+
+  function createHumanAgentRig(agent) {
+    const archetype = agent.archetype || 'architect';
+    const pal = HUMAN_PALETTES[archetype] || HUMAN_PALETTES.architect;
+    const group = new THREE.Group();
+    group.userData = { agentId: agent.id };
+
+    const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
+    const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
+
+    const skinMat = new THREE.MeshPhysicalMaterial({
+      color: pal.skin, metalness: 0.0, roughness: 0.58,
+      sheen: 0.35, sheenRoughness: 0.65, sheenColor: new THREE.Color(0xffd6c2)
+    });
+    const hairMat = new THREE.MeshStandardMaterial({ color: pal.hair, metalness: 0.08, roughness: 0.72 });
+    const jacketMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(pal.jacket).lerp(pColor, 0.22), metalness: 0.05, roughness: 0.78, sheen: 0.25
+    });
+    const shirtMat = new THREE.MeshStandardMaterial({ color: pal.shirt, roughness: 0.85, metalness: 0.0 });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
+    const scleraMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.12, metalness: 0.0 });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: 0x0b0f19 });
+    const lipMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(pal.skin).multiplyScalar(0.76), roughness: 0.45 });
+    const mouthInnerMat = new THREE.MeshBasicMaterial({ color: 0x2a1414 });
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.78, 0.04);
+    headPivot.userData = { agentId: agent.id };
+
+    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
+    const headMesh = new THREE.Mesh(headGeoCache.get(archetype), skinMat);
+    headMesh.userData = { agentId: agent.id };
+    headPivot.add(headMesh);
+
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.145, 10), skinMat);
+    nose.scale.set(0.78, 1.0, 1.05); nose.rotation.x = 0.28; nose.position.set(0, -0.05, 0.375);
+    headPivot.add(nose);
+
+    const earGeo = new THREE.SphereGeometry(0.068, 12, 12);
+    earGeo.scale(0.38, 1.25, 0.75);
+    const leftEar = new THREE.Mesh(earGeo, skinMat); leftEar.position.set(-0.34, 0.0, 0.0);
+    const rightEar = new THREE.Mesh(earGeo, skinMat); rightEar.position.set(0.34, 0.0, 0.0);
+    headPivot.add(leftEar, rightEar);
+
+    const createHumanEye = (side) => {
+      const eyeGroup = new THREE.Group();
+      eyeGroup.position.set(side * 0.125, 0.045, 0.335);
+
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(0.052, 16, 16), scleraMat);
+      sclera.scale.set(1.08, 0.88, 0.75);
+      eyeGroup.add(sclera);
+
+      const iris = new THREE.Mesh(new THREE.CircleGeometry(0.025, 18), eyeGlowMat);
+      iris.position.z = 0.040;
+      eyeGroup.add(iris);
+
+      const pupil = new THREE.Mesh(new THREE.CircleGeometry(0.012, 14), pupilMat);
+      pupil.position.z = 0.041;
+      eyeGroup.add(pupil);
+
+      const lidGeo = new THREE.SphereGeometry(0.057, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+      lidGeo.scale(1.12, 0.92, 0.82);
+      const eyelid = new THREE.Mesh(lidGeo, skinMat);
+      eyelid.rotation.x = -0.58;
+      eyeGroup.add(eyelid);
+
+      const brow = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.018, 0.022), hairMat);
+      brow.position.set(0, 0.075, 0.018); brow.rotation.z = side * -0.06;
+      eyeGroup.add(brow);
+
+      return { eyeGroup, sclera, iris, eyelid };
+    };
+
+    const leftEyeRig = createHumanEye(-1);
+    const rightEyeRig = createHumanEye(1);
+    headPivot.add(leftEyeRig.eyeGroup, rightEyeRig.eyeGroup);
+
+    if (archetype === 'analyst') {
+      const glasses = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.006, 8, 24), eyeGlowMat);
+      glasses.position.set(-0.125, 0.045, 0.39);
+      const glassesR = glasses.clone(); glassesR.position.x = 0.125;
+      headPivot.add(glasses, glassesR);
+    } else if (archetype === 'coder') {
+      const earpiece = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.09, 0.04), eyeGlowMat);
+      earpiece.position.set(0.365, 0.0, 0.04);
+      headPivot.add(earpiece);
+    }
+
+    headPivot.add(buildStylizedHair(archetype, hairMat, eyeGlowMat));
+
+    const mouthMesh = new THREE.Group();
+    mouthMesh.position.set(0, -0.215, 0.342);
+    const innerMouth = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.022), mouthInnerMat);
+    innerMouth.position.z = 0.002;
+    const upperLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.010, 0.092, 6, 10), lipMat);
+    upperLip.rotation.z = Math.PI / 2; upperLip.position.set(0, 0.012, 0.005);
+    const lowerLip = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.088, 6, 10), lipMat);
+    lowerLip.rotation.z = Math.PI / 2; lowerLip.position.set(0, -0.013, 0.005);
+    mouthMesh.add(innerMouth, upperLip, lowerLip);
+    headPivot.add(mouthMesh);
+    group.add(headPivot);
+
+    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.165, 0.36, 20), skinMat);
+    neckCore.position.set(0, 0.19, -0.015);
+    group.add(neckCore);
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, -0.45, 0);
+    torsoGroup.userData = { agentId: agent.id };
+
+    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
+    const chestMesh = new THREE.Mesh(chestGeoCache.get(archetype), jacketMat);
+    chestMesh.userData = { agentId: agent.id };
+    torsoGroup.add(chestMesh);
+
+    const shirtV = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.04, 0.44, 16), shirtMat);
+    shirtV.scale.set(1.15, 1, 0.32); shirtV.position.set(0, 0.25, 0.28);
+    torsoGroup.add(shirtV);
+
+    for (const side of [-1, 1]) {
+      const lapel = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.46, 0.02), eyeGlowMat);
+      lapel.position.set(side * 0.135, 0.22, 0.32); lapel.rotation.z = side * -0.26;
+      torsoGroup.add(lapel);
+
+      const shoulder = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 14), jacketMat);
+      shoulder.scale.set(1.0, 0.9, 0.85); shoulder.position.set(side * 0.62, 0.26, -0.01);
+      const sleeve = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.105, 0.48, 16), jacketMat);
+      sleeve.position.set(side * 0.68, -0.08, 0.0); sleeve.rotation.z = side * 0.08;
+      torsoGroup.add(shoulder, sleeve);
+    }
+
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.008, 10, 24), eyeGlowMat);
+    coreRing.position.set(0.23, 0.16, 0.34);
+    torsoGroup.add(coreRing);
+    group.add(torsoGroup);
+
+    const { cards, traceMat, pedestal } = attachCardsAndPedestal(group, agent, archetype, sColor);
+
     group.scale.setScalar(0.01);
     stageGroup.add(group);
 
     return {
-      group, archetype, headPivot, headAccessory, torsoGroup, leftEye, rightEye, mouthMesh,
-      coreRing, circuitMat, eyeGlowMat, traceMat, pedestal: pedestalMesh, cards,
-      secondaryColor: sColor, sleepLerp: agent.sleeping ? 1.0 : 0.0
+      group, archetype, visualStyle: 'human', headPivot, torsoGroup,
+      leftEye: leftEyeRig.sclera, rightEye: rightEyeRig.sclera,
+      leftLid: leftEyeRig.eyelid, rightLid: rightEyeRig.eyelid,
+      mouthMesh, innerMouth, lowerLip,
+      coreRing, eyeGlowMat, traceMat, pedestal, cards,
+      secondaryColor: sColor, sleepLerp: agent.sleeping ? 1.0 : 0.0,
+      nextBlinkAt: performance.now() + 2000 + Math.random() * 3500
     };
+  }
+
+  function createCyberAgentRig(agent) {
+    const archetype = agent.archetype || 'architect';
+    const group = new THREE.Group();
+    group.userData = { agentId: agent.id };
+
+    const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
+    const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
+
+    const armorMat = new THREE.MeshPhysicalMaterial({
+      color: pColor.clone().multiplyScalar(0.38),
+      metalness: 0.72,
+      roughness: 0.24,
+      clearcoat: 0.85,
+      clearcoatRoughness: 0.12
+    });
+    const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x0b1220, metalness: 0.8, roughness: 0.35 });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
+    const visorGlassMat = new THREE.MeshPhysicalMaterial({
+      color: 0x020617, metalness: 0.1, roughness: 0.08, transmission: 0.35, opacity: 0.92, transparent: true
+    });
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.78, 0.04);
+    headPivot.userData = { agentId: agent.id };
+
+    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
+    const headMesh = new THREE.Mesh(headGeoCache.get(archetype), armorMat);
+    headMesh.userData = { agentId: agent.id };
+    headPivot.add(headMesh);
+
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.145, 0.22), visorGlassMat);
+    visor.position.set(0, 0.045, 0.285);
+    headPivot.add(visor);
+
+    const eyeGeo = new THREE.CapsuleGeometry(0.022, 0.095, 6, 10);
+    eyeGeo.rotateZ(Math.PI / 2);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat); leftEye.position.set(-0.12, 0.045, 0.398);
+    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat); rightEye.position.set(0.12, 0.045, 0.398);
+    headPivot.add(leftEye, rightEye);
+
+    const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.22, 0.38), eyeGlowMat);
+    crest.position.set(0, 0.48, -0.02);
+    crest.rotation.x = -0.25;
+    headPivot.add(crest);
+
+    const mouthMesh = new THREE.Group();
+    mouthMesh.position.set(0, -0.21, 0.348);
+    const innerMouth = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.026), eyeGlowMat);
+    const lowerLip = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.015), darkFrameMat);
+    lowerLip.position.set(0, -0.02, 0.004);
+    mouthMesh.add(innerMouth, lowerLip);
+    headPivot.add(mouthMesh);
+    group.add(headPivot);
+
+    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.155, 0.38, 16), darkFrameMat);
+    neckCore.position.set(0, 0.19, -0.015);
+    group.add(neckCore);
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, -0.45, 0);
+    torsoGroup.userData = { agentId: agent.id };
+
+    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
+    const chestMesh = new THREE.Mesh(chestGeoCache.get(archetype), armorMat);
+    chestMesh.userData = { agentId: agent.id };
+    torsoGroup.add(chestMesh);
+
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.155, 0.022, 12, 32), eyeGlowMat);
+    coreRing.position.set(0, 0.08, 0.31);
+    const coreDisc = new THREE.Mesh(new THREE.CircleGeometry(0.095, 24), eyeGlowMat);
+    coreDisc.position.set(0, 0.08, 0.305);
+    torsoGroup.add(coreRing, coreDisc);
+
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), armorMat);
+      pauldron.position.set(side * 0.70, 0.28, 0);
+      pauldron.rotation.z = side * -0.42;
+      const trim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.012, 8, 24), eyeGlowMat);
+      trim.position.set(side * 0.70, 0.24, 0);
+      trim.rotation.set(Math.PI / 2, 0, side * -0.42);
+      torsoGroup.add(pauldron, trim);
+    }
+    group.add(torsoGroup);
+
+    const { cards, traceMat, pedestal } = attachCardsAndPedestal(group, agent, archetype, sColor);
+
+    group.scale.setScalar(0.01);
+    stageGroup.add(group);
+
+    return {
+      group, archetype, visualStyle: 'cyber', headPivot, torsoGroup,
+      leftEye, rightEye, leftLid: null, rightLid: null,
+      mouthMesh, innerMouth, lowerLip,
+      coreRing, eyeGlowMat, traceMat, pedestal, cards,
+      secondaryColor: sColor, sleepLerp: agent.sleeping ? 1.0 : 0.0,
+      nextBlinkAt: Infinity
+    };
+  }
+
+  function createAgentRig(agent) {
+    return (agent.visualStyle === 'cyber')
+      ? createCyberAgentRig(agent)
+      : createHumanAgentRig(agent);
   }
 
   function syncStageRigs() {
@@ -2069,6 +2246,12 @@ ${peerList}
 
     visibleAgents.forEach((agent) => {
       let rig = agentRigs.get(agent.id);
+      const desiredStyle = agent.visualStyle === 'cyber' ? 'cyber' : 'human';
+      if (rig && rig.visualStyle !== desiredStyle) {
+        stageGroup.remove(rig.group);
+        agentRigs.delete(agent.id);
+        rig = null;
+      }
       if (!rig) { rig = createAgentRig(agent); agentRigs.set(agent.id, rig); }
       rig.group.visible = true;
       rig.pedestal.material.color.set(agent.provider === 'groq' ? '#f97316' : agent.secondaryColor);
@@ -2127,6 +2310,7 @@ ${peerList}
   function animate() {
     requestAnimationFrame(animate);
     const t = clock.getElapsedTime();
+    const now = performance.now();
 
     if (desiredCameraPos) {
       camera.position.lerp(desiredCameraPos, 0.08);
@@ -2142,21 +2326,49 @@ ${peerList}
       rig.sleepLerp += ((agent.sleeping ? 1.0 : 0.0) - rig.sleepLerp) * 0.08;
 
       if (rig.targetPos) {
-        const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + idx) * 0.045;
+        const hover = agent.sleeping ? 0 : Math.sin(t * 1.4 + idx) * 0.025;
         rig.group.position.x += (rig.targetPos.x - rig.group.position.x) * 0.08;
         rig.group.position.z += (rig.targetPos.z - rig.group.position.z) * 0.08;
-        rig.group.position.y += ((rig.targetPos.y + hover - rig.sleepLerp * 0.32) - rig.group.position.y) * 0.08;
+        rig.group.position.y += ((rig.targetPos.y + hover - rig.sleepLerp * 0.28) - rig.group.position.y) * 0.08;
       }
       if (rig.targetScale) rig.group.scale.setScalar(rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.1);
 
-      let localSpeech = isSpeaking ? (0.45 + 0.35 * Math.abs(Math.sin(t * 11))) : isThinking ? (0.35 + 0.25 * Math.sin(t * 12)) : 0;
-      if (rig.headAccessory && !agent.sleeping) rig.headAccessory.rotation.z += 0.012;
+      const breath = agent.sleeping ? 0 : Math.sin(t * 1.65 + idx * 1.3);
+      rig.torsoGroup.position.y = -0.45 + breath * 0.014;
+      rig.torsoGroup.scale.set(1 + breath * 0.008, 1 + breath * 0.012, 1 + breath * 0.014);
+
+      if (!agent.sleeping) {
+        rig.headPivot.rotation.y = Math.sin(t * 0.65 + idx) * (isThinking ? 0.14 : 0.06);
+        rig.headPivot.rotation.x = isSpeaking
+          ? Math.sin(t * 4.2) * 0.035
+          : Math.sin(t * 0.9 + idx) * 0.025;
+      } else {
+        rig.headPivot.rotation.x += (0.28 - rig.headPivot.rotation.x) * 0.05;
+      }
+
+      if (rig.leftLid && rig.rightLid) {
+        let lidAngle = -0.58;
+        if (agent.sleeping) {
+          lidAngle = 0.08;
+        } else if (now >= rig.nextBlinkAt) {
+          const elapsedBlink = now - rig.nextBlinkAt;
+          if (elapsedBlink < 140) lidAngle = -0.58 + (elapsedBlink / 140) * 0.68;
+          else if (elapsedBlink < 280) lidAngle = 0.10 - ((elapsedBlink - 140) / 140) * 0.68;
+          else rig.nextBlinkAt = now + 2600 + Math.random() * 3800;
+        }
+        rig.leftLid.rotation.x = lidAngle;
+        rig.rightLid.rotation.x = lidAngle;
+      }
 
       const glow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
-      if (isThinking || isSpeaking) glow.lerp(whiteFlash, 0.3);
+      if (isThinking || isSpeaking) glow.lerp(whiteFlash, 0.28);
       rig.eyeGlowMat.color.copy(glow);
-      rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0, 1.0);
-      rig.coreRing.rotation.z += agent.sleeping ? 0.002 : 0.015;
+
+      const localSpeech = isSpeaking ? (0.35 + 0.65 * Math.abs(Math.sin(t * 10.5))) : 0;
+      rig.innerMouth.scale.y = 0.35 + localSpeech * 1.9;
+      rig.lowerLip.position.y = -0.013 - localSpeech * 0.022;
+
+      rig.coreRing.rotation.z += agent.sleeping ? 0.002 : 0.018;
 
       rig.cards.forEach((c) => {
         const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1 - rig.sleepLerp);
@@ -2208,6 +2420,7 @@ ${peerList}
   const tokenCounter = document.getElementById('tokenCounter');
   const agentCountBadge = document.getElementById('agentCountBadge');
   const cleanPerTaskBtn = document.getElementById('cleanPerTaskBtn');
+  const avatarStyleBtn = document.getElementById('avatarStyleBtn');
   const sleepToggleBtn = document.getElementById('sleepToggleBtn');
   const quickSpawnDrawer = document.getElementById('quickSpawnForm');
   const quickRoleInput = document.getElementById('quickRoleInput');
@@ -2230,6 +2443,13 @@ ${peerList}
     cleanPerTaskBtn.classList.toggle('active-toggle', on);
   }
 
+  function syncAvatarStyleBtn(agent) {
+    if (!agent || !avatarStyleBtn) return;
+    const isCyber = agent.visualStyle === 'cyber';
+    avatarStyleBtn.textContent = isCyber ? '🤖 Cyber' : '🧍 Human';
+    avatarStyleBtn.classList.toggle('active-toggle', !isCyber);
+  }
+
   cleanPerTaskBtn.addEventListener('click', () => {
     const a = getActiveAgent();
     if (!a) return;
@@ -2237,6 +2457,16 @@ ${peerList}
     syncCleanToggleBtn(a);
     persistAgents();
     addSystemNote(`${a.name} Clean/Task mode is now ${a.cleanPerTask ? 'ON (history resets before each new task)' : 'OFF'}.`);
+  });
+
+  avatarStyleBtn.addEventListener('click', () => {
+    const a = getActiveAgent();
+    if (!a) return;
+    a.visualStyle = a.visualStyle === 'cyber' ? 'human' : 'cyber';
+    syncAvatarStyleBtn(a);
+    syncStageRigs();
+    persistAgents();
+    addSystemNote(`${a.name} switched 3D look to ${a.visualStyle === 'cyber' ? 'Cybernetic Armor' : 'Humanized'}.`);
   });
 
   function setAgentStatus(agent, status) {
@@ -2284,7 +2514,7 @@ ${peerList}
           </div>
           <span class="provider-pill ${agent.provider}">${agent.provider}</span>
         </div>
-        <div class="card-role">${agent.role}${agent.cleanPerTask ? ' • 🧹' : ''}</div>
+        <div class="card-role">${agent.visualStyle === 'cyber' ? '🤖' : '🧍'} ${agent.role}${agent.cleanPerTask ? ' • 🧹' : ''}</div>
         <div class="card-model-tag">${state.activeProjectId === 'ALL' && proj ? `[${proj.name}] ` : ''}${agent.model}</div>
         <div class="card-actions">
           <button type="button" class="sleep-btn">${agent.sleeping ? '☀️ Wake' : '💤 Sleep'}</button>
@@ -2502,6 +2732,7 @@ ${peerList}
     hudRole.textContent = `${target.role} • ${target.specialty}`;
     updateHudEngineBadge(target);
     syncCleanToggleBtn(target);
+    syncAvatarStyleBtn(target);
     renderProjectSelectors();
     rebuildEngineDropdowns();
     syncVoiceControlsUI(target);
@@ -2566,8 +2797,7 @@ ${peerList}
       });
       replyObj.confirmedModel = confirmedModel;
 
-      // 1. Read-Only GitHub Tree Inspection
-      const ghTreeMatch = fullResponse.match(/\[\[GH_TREE:\s*([^|\]]+?)(?:\s*\|\s([^\]]+?))?\s*\]\]/i);
+      const ghTreeMatch = fullResponse.match(/\[\[GH_TREE:\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
       if (ghTreeMatch && caps.includes('gh_read') && hopCount < MAX_DELEGATION_HOPS) {
         const repo = ghTreeMatch[1].trim();
         const branch = (ghTreeMatch[2] || 'main').trim();
@@ -2583,7 +2813,6 @@ ${peerList}
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // 2. Read-Only GitHub File Read
       const ghReadMatch = fullResponse.match(/\[\[GH_READ:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
       if (ghReadMatch && caps.includes('gh_read') && hopCount < MAX_DELEGATION_HOPS) {
         const repo = ghReadMatch[1].trim();
@@ -2601,7 +2830,6 @@ ${peerList}
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // 3. Permission-Gated GitHub Commit (blocked if agent lacks gh_commit)
       const ghCommitRegex = /\[\[GH_COMMIT:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/GH_COMMIT\]\]/gi;
       const commitMatches = [...fullResponse.matchAll(ghCommitRegex)];
       if (commitMatches.length > 0 && caps.includes('gh_commit')) {
@@ -2623,7 +2851,6 @@ ${peerList}
         return replyObj.text;
       }
 
-      // 4. Permission-Gated GitHub Actions Test Run
       const ghTestMatch = fullResponse.match(/\[\[GH_TEST:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
       if (ghTestMatch && caps.includes('gh_test')) {
         replyObj.text = fullResponse.replace(ghTestMatch[0], '').trim() || 'Prepared GitHub Actions test run awaiting your explicit approval below.';
@@ -2639,7 +2866,6 @@ ${peerList}
         return replyObj.text;
       }
 
-      // 5. Lead-Controlled Sub-Agent Spawning with Anti-Junk Guardrail
       const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const spawnMatch = fullResponse.match(spawnRegex);
       if (spawnMatch && agent.isLead && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
@@ -2687,7 +2913,6 @@ ${peerList}
         return await runAgentTurn(agent, hopCount + 1);
       }
 
-      // 6. Delegate to Existing Teammate
       const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
       const match = fullResponse.match(delegateRegex);
       if (match && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
@@ -2830,6 +3055,7 @@ ${peerList}
           ...a,
           projectId: a.projectId || state.projects[0].id,
           provider: a.provider || 'gemini',
+          visualStyle: a.visualStyle === 'cyber' ? 'cyber' : 'human',
           isLead: typeof a.isLead === 'boolean' ? a.isLead : (idx === 0 || a.archetype === 'architect'),
           cleanPerTask: Boolean(a.cleanPerTask),
           capabilities: Array.isArray(a.capabilities) ? a.capabilities : inferCapabilities(a.role, a.isLead),
