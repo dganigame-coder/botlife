@@ -1,0 +1,2851 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Agent Foundry 3D — Multi-Project, Multi-Provider & Token-Optimized GitHub</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #060a12;
+      --bg-panel: #0e1523;
+      --bg-card: #151f32;
+      --border: #24324c;
+      --text-main: #f1f5f9;
+      --text-dim: #94a3b8;
+      --accent: #38bdf8;
+      --accent-glow: rgba(56, 189, 248, 0.25);
+      --groq: #f97316;
+      --gh: #a855f7;
+      --success: #10b981;
+      --warn: #f59e0b;
+      --sleep: #64748b;
+      --danger: #ef4444;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 6px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 10;
+      flex-shrink: 0;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 0.9rem;
+      letter-spacing: 0.6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent);
+    }
+    .api-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      align-items: center;
+    }
+    input, select, button {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      color: var(--text-main);
+      padding: 4px 8px;
+      border-radius: 6px;
+      font-size: 0.75rem;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      cursor: pointer;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    button:hover:not(:disabled) { border-color: var(--accent); background: #1e2b45; }
+    button.primary {
+      background: var(--accent);
+      color: #060a12;
+      border-color: var(--accent);
+    }
+    button.groq-btn {
+      border-color: rgba(249, 115, 22, 0.55);
+      color: #fdba74;
+    }
+    button.groq-btn:hover:not(:disabled) {
+      background: rgba(249, 115, 22, 0.2);
+      border-color: var(--groq);
+    }
+    button.gh-btn {
+      border-color: rgba(168, 85, 247, 0.6);
+      color: #d8b4fe;
+    }
+    button.gh-btn:hover:not(:disabled) {
+      background: rgba(168, 85, 247, 0.2);
+      border-color: var(--gh);
+    }
+    button.danger:hover { border-color: var(--danger); color: var(--danger); }
+    button.active-toggle {
+      border-color: var(--success);
+      color: var(--success);
+      background: rgba(16, 185, 129, 0.12);
+    }
+    button.sandbox-mounted {
+      border-color: #f59e0b;
+      color: #fbbf24;
+      background: rgba(245, 158, 11, 0.14);
+    }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .persist-label {
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .project-bar {
+      background: #0a101d;
+      border-bottom: 1px solid var(--border);
+      padding: 5px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+    .project-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .project-badge {
+      color: #c084fc;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1.06fr 0.94fr;
+      overflow: hidden;
+    }
+
+    .stage-pane {
+      position: relative;
+      border-right: 1px solid var(--border);
+      background: radial-gradient(circle at 50% 42%, #13213d 0%, #050810 100%);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+    #webgl-container {
+      flex: 1;
+      width: 100%;
+      min-height: 150px;
+      position: relative;
+      cursor: grab;
+    }
+    #webgl-container:active { cursor: grabbing; }
+
+    .agent-hud {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      pointer-events: none;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+    }
+    .hud-badge {
+      background: rgba(14, 21, 35, 0.86);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      pointer-events: auto;
+    }
+    .hud-badge h2 { font-size: 0.88rem; color: #fff; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .hud-badge p { font-size: 0.71rem; color: var(--accent); margin-top: 2px; }
+    .hud-hint { font-size: 0.67rem; color: var(--text-dim); margin-top: 3px; }
+
+    .hud-right-stack {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+      pointer-events: auto;
+    }
+    .zoom-controls {
+      display: flex;
+      gap: 4px;
+      background: rgba(14, 21, 35, 0.88);
+      backdrop-filter: blur(8px);
+      border: 1px solid var(--border);
+      padding: 4px 6px;
+      border-radius: 8px;
+    }
+    .zoom-controls button { padding: 2px 7px; font-size: 0.72rem; }
+
+    .provider-pill {
+      font-size: 0.62rem;
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .provider-pill.gemini { background: rgba(56, 189, 248, 0.18); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.4); }
+    .provider-pill.groq { background: rgba(249, 115, 22, 0.2); color: #fb923c; border: 1px solid rgba(249, 115, 22, 0.45); }
+
+    .status-pill {
+      font-size: 0.68rem;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.4);
+      color: var(--success);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      white-space: nowrap;
+    }
+    .status-pill.thinking { background: rgba(245, 158, 11, 0.15); border-color: rgba(245, 158, 11, 0.4); color: var(--warn); }
+    .status-pill.speaking { background: rgba(56, 189, 248, 0.2); border-color: rgba(56, 189, 248, 0.6); color: #38bdf8; }
+    .status-pill.sleeping { background: rgba(100, 116, 139, 0.18); border-color: rgba(100, 116, 139, 0.45); color: #94a3b8; }
+
+    .roster-strip {
+      background: rgba(10, 15, 26, 0.92);
+      border-top: 1px solid var(--border);
+      padding: 6px 8px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      z-index: 5;
+      flex-shrink: 0;
+    }
+    .agent-card {
+      min-width: 175px;
+      max-width: 215px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 5px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+    }
+    .agent-card.selected {
+      border-color: var(--accent);
+      box-shadow: 0 0 12px var(--accent-glow);
+      background: #1a2740;
+    }
+    .agent-card.asleep { opacity: 0.65; border-style: dashed; }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+    .card-title {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 0.77rem; font-weight: 700; color: #fff;
+      overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .card-role { font-size: 0.67rem; color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-model-tag { font-size: 0.62rem; font-family: ui-monospace, monospace; color: #cbd5e1; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-actions { display: flex; gap: 4px; margin-top: 2px; }
+    .card-actions button, .card-actions select { flex: 1; padding: 2px 4px; font-size: 0.64rem; }
+
+    .spawn-bar {
+      background: rgba(14, 21, 35, 0.96);
+      border-top: 1px solid var(--border);
+      padding: 6px 10px;
+      display: flex;
+      gap: 6px;
+      z-index: 5;
+      flex-shrink: 0;
+    }
+    .spawn-bar input { flex: 1; min-width: 0; }
+
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-panel);
+      overflow: hidden;
+      position: relative;
+      min-height: 0;
+    }
+    .tabs-bar {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 8px 0;
+      background: var(--bg-dark);
+      border-bottom: 1px solid var(--border);
+      overflow-x: auto;
+      flex-shrink: 0;
+    }
+    .tab {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      font-size: 0.77rem;
+      color: var(--text-dim);
+      cursor: pointer;
+      white-space: nowrap;
+      user-select: none;
+    }
+    .tab.active {
+      background: var(--bg-panel);
+      color: #fff;
+      border-color: var(--accent);
+      box-shadow: 0 -2px 10px var(--accent-glow);
+    }
+    .tab.asleep { opacity: 0.65; }
+    .tab-add-btn {
+      padding: 4px 9px; margin-bottom: 3px;
+      background: rgba(56, 189, 248, 0.14);
+      border: 1px dashed var(--accent);
+      color: var(--accent);
+      border-radius: 6px; font-size: 0.76rem; font-weight: 700;
+      cursor: pointer; flex-shrink: 0;
+    }
+    .tab-add-btn:hover { background: var(--accent); color: #060a12; }
+    .tab-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .tab-close { font-size: 0.9rem; opacity: 0.6; padding: 0 2px; }
+    .tab-close:hover { opacity: 1; color: var(--danger); }
+
+    .quick-spawn-drawer {
+      display: none;
+      padding: 7px 10px;
+      background: #131d31;
+      border-bottom: 1px solid var(--accent);
+      gap: 6px;
+      align-items: center;
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    .quick-spawn-drawer.open { display: flex; }
+    .quick-spawn-drawer input { flex: 1; min-width: 140px; }
+
+    .telemetry-bar {
+      padding: 4px 10px;
+      background: rgba(21, 31, 50, 0.75);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.71rem;
+      color: var(--text-dim);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .telemetry-bar span b { color: var(--text-main); }
+
+    .agent-config-bar {
+      padding: 4px 10px;
+      background: rgba(14, 21, 35, 0.94);
+      border-bottom: 1px solid var(--border);
+      font-size: 0.7rem;
+      color: var(--text-dim);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .agent-config-bar select {
+      max-width: 165px;
+      padding: 2px 6px;
+      font-size: 0.7rem;
+    }
+    .voice-slider-group { display: inline-flex; align-items: center; gap: 3px; }
+    .voice-slider-group input[type="range"] { width: 44px; padding: 0; accent-color: var(--accent); cursor: pointer; }
+
+    .task-bar {
+      padding: 6px 10px;
+      background: rgba(10, 15, 26, 0.65);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .task-bar input { flex: 1; min-width: 0; font-size: 0.77rem; }
+
+    .messages {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .msg {
+      max-width: 92%;
+      padding: 8px 12px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      line-height: 1.44;
+      white-space: pre-wrap;
+      word-wrap: break-word;
+    }
+    .msg.user { align-self: flex-end; background: #1d4ed8; color: #fff; border-bottom-right-radius: 2px; }
+    .msg.task { align-self: flex-end; background: #0f766e; color: #fff; border: 1px solid #14b8a6; border-bottom-right-radius: 2px; }
+    .msg.relay {
+      align-self: stretch; max-width: 100%;
+      background: rgba(168, 85, 247, 0.12);
+      border: 1px solid rgba(168, 85, 247, 0.45);
+      color: #e9d5ff; font-size: 0.78rem;
+    }
+    .msg.agent { align-self: flex-start; background: var(--bg-card); border: 1px solid var(--border); border-bottom-left-radius: 2px; }
+    .msg.system { align-self: center; font-size: 0.73rem; color: var(--text-dim); background: transparent; border: 1px dashed var(--border); }
+
+    .permission-gate {
+      align-self: stretch;
+      max-width: 100%;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.65);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .permission-gate.approved { background: rgba(16, 185, 129, 0.12); border-color: rgba(16, 185, 129, 0.6); }
+    .permission-gate.rejected { background: rgba(239, 68, 68, 0.12); border-color: rgba(239, 68, 68, 0.5); }
+    .gate-header {
+      font-size: 0.79rem;
+      font-weight: 700;
+      color: #fbbf24;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .permission-gate.approved .gate-header { color: #34d399; }
+    .permission-gate.rejected .gate-header { color: #f87171; }
+    .gate-code-preview {
+      background: #060a12;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-family: ui-monospace, monospace;
+      font-size: 0.72rem;
+      color: #e2e8f0;
+      max-height: 140px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+    }
+    .gate-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    .btn-approve { background: var(--success); color: #04130d; border-color: var(--success); }
+    .btn-reject { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border-color: var(--danger); }
+
+    .msg-meta-footer {
+      display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+      margin-top: 6px; font-size: 0.67rem; color: var(--text-dim); font-family: ui-monospace, monospace;
+    }
+    .artifact-bar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; padding-top: 6px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .artifact-btn {
+      padding: 3px 8px; font-size: 0.71rem;
+      background: rgba(16, 185, 129, 0.16);
+      border: 1px solid rgba(16, 185, 129, 0.55);
+      color: #6ee7b7; border-radius: 5px;
+      display: inline-flex; align-items: center; gap: 4px;
+    }
+    .artifact-btn:hover { background: rgba(16, 185, 129, 0.3); color: #fff; }
+    .speak-replay-btn {
+      padding: 2px 7px; font-size: 0.68rem;
+      background: rgba(255,255,255,0.06);
+      border: 1px solid var(--border);
+      color: var(--text-dim); border-radius: 4px;
+    }
+    .speak-replay-btn:hover { color: #fff; border-color: var(--accent); }
+
+    .mention-popup {
+      position: absolute; bottom: 54px; left: 10px; right: 10px;
+      background: #131d31; border: 1px solid var(--accent); border-radius: 8px;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.55);
+      display: none; flex-direction: column; max-height: 160px; overflow-y: auto; z-index: 20;
+    }
+    .mention-popup.open { display: flex; }
+    .mention-item {
+      padding: 7px 12px; font-size: 0.79rem;
+      display: flex; justify-content: space-between; align-items: center;
+      cursor: pointer; border-bottom: 1px solid rgba(36, 50, 76, 0.5);
+    }
+    .mention-item:hover { background: rgba(56, 189, 248, 0.18); color: #fff; }
+
+    .chat-input-area {
+      padding: 8px 10px;
+      padding-bottom: max(8px, env(safe-area-inset-bottom));
+      border-top: 1px solid var(--border);
+      display: flex;
+      gap: 6px;
+      background: var(--bg-dark);
+      flex-shrink: 0;
+    }
+    .chat-input-area textarea {
+      flex: 1; min-width: 0;
+      background: var(--bg-card); border: 1px solid var(--border);
+      color: var(--text-main); border-radius: 8px; padding: 7px 10px;
+      font-family: inherit; font-size: 0.85rem; resize: none; height: 38px; outline: none;
+    }
+    .chat-input-area textarea:focus { border-color: var(--accent); }
+
+    @media (max-width: 900px) {
+      main { grid-template-columns: 1fr; grid-template-rows: 38% 62%; }
+      .stage-pane { border-right: none; border-bottom: 1px solid var(--border); }
+      #webgl-container { min-height: 100px; }
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <span>◆ AGENT FOUNDRY 3D</span>
+  </div>
+  <form class="api-controls" onsubmit="return false;">
+    <input type="password" id="geminiKeyInput" autocomplete="off" placeholder="Gemini Key..." size="10" title="Google Gemini API Key" />
+    <button type="button" id="fetchGeminiBtn" title="Discover active Gemini 3 / 4 models">Gemini</button>
+
+    <input type="password" id="groqKeyInput" autocomplete="off" placeholder="Groq Key..." size="10" title="Groq LPU API Key" />
+    <button type="button" id="fetchGroqBtn" class="groq-btn" title="Discover & probe active Groq chat models">Groq</button>
+
+    <input type="password" id="githubTokenInput" autocomplete="off" placeholder="GitHub PAT..." size="11" title="GitHub Fine-Grained Personal Access Token (stored in sessionStorage by default)" />
+    <button type="button" id="verifyGithubBtn" class="gh-btn" title="Verify GitHub token & list accessible repos">GitHub</button>
+
+    <label class="persist-label" title="Default uses sessionStorage (cleared on tab close)">
+      <input type="checkbox" id="persistKeyChk" /> Persist Keys
+    </label>
+
+    <button type="button" id="mountSandboxBtn" title="Mount a local folder for real file I/O">📁 Folder</button>
+    <button type="button" id="autoMeshBtn" class="active-toggle" title="Allow Lead to autonomously spawn & route specialists">🔗 Mesh</button>
+    <button type="button" id="voiceToggleBtn" class="active-toggle" title="Toggle Web Speech API Voice">🔊 Voice</button>
+    <button type="button" id="exportBtn">Export</button>
+    <button type="button" id="importBtn">Import</button>
+    <input type="file" id="importFileInput" accept=".json" style="display:none" />
+  </form>
+</header>
+
+<div class="project-bar">
+  <div class="project-group">
+    <span class="project-badge">🗂 PROJECT:</span>
+    <select id="projectSelect" title="Switch active project workspace"></select>
+    <button type="button" id="newProjectBtn">+ New Project</button>
+    <button type="button" id="deleteProjectBtn" class="danger" title="Delete current project (agents move to Default)">🗑</button>
+  </div>
+  <div class="project-group">
+    <label for="projectRepoInput" style="color:var(--text-dim);">GitHub Repo:</label>
+    <input type="text" id="projectRepoInput" placeholder="owner/repo (e.g. user/my-app)" size="20" list="ghReposDatalist" />
+    <datalist id="ghReposDatalist"></datalist>
+    <input type="text" id="projectBranchInput" placeholder="branch (main)" size="10" value="main" />
+    <button type="button" id="saveProjectRepoBtn" class="gh-btn">Bind Repo</button>
+  </div>
+</div>
+
+<main>
+  <section class="stage-pane">
+    <div id="webgl-container"></div>
+    <div class="agent-hud">
+      <div class="hud-badge">
+        <h2><span id="hudName">Architect Prime</span> <span id="hudProviderBadge" class="provider-pill gemini">GEMINI</span></h2>
+        <p id="hudRole">Lead System Architect • Modular design & APIs</p>
+        <div class="hud-hint" id="saveStatus">● Saved locally • Scroll/pinch or use zoom buttons</div>
+      </div>
+      <div class="hud-right-stack">
+        <div class="status-pill" id="hudStatus">IDLE</div>
+        <div class="zoom-controls">
+          <button type="button" id="zoomInBtn" title="Zoom In">➕</button>
+          <button type="button" id="zoomOutBtn" title="Zoom Out">➖</button>
+          <button type="button" id="fitAllBtn" title="Zoom out to frame every agent in this project">🔭 Fit All</button>
+          <button type="button" id="focusActiveBtn" title="Focus on selected lead agent">🎯 Focus</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="roster-strip" id="rosterStrip"></div>
+
+    <form class="spawn-bar" id="spawnForm">
+      <input type="text" id="newRoleInput" placeholder="Raise agent in current project (e.g., 'Crisis Agent', 'QA Playwright', 'Release Agent')..." required />
+      <select id="spawnEngineSelect" title="Choose initial provider/model">
+        <option value="auto">Engine: Auto</option>
+      </select>
+      <button type="submit" class="primary" id="spawnBtn">+ Raise</button>
+    </form>
+  </section>
+
+  <section class="chat-pane">
+    <div class="tabs-bar" id="tabsBar"></div>
+
+    <form class="quick-spawn-drawer" id="quickSpawnForm">
+      <input type="text" id="quickRoleInput" placeholder="New agent role in active project..." required />
+      <select id="quickEngineSelect"></select>
+      <button type="submit" class="primary" id="quickSpawnBtn">Spawn</button>
+      <button type="button" id="closeQuickSpawnBtn">Cancel</button>
+    </form>
+
+    <div class="telemetry-bar">
+      <span>Project Agents: <b id="agentCountBadge">1</b></span>
+      <span>Window: <b id="ctxCount">0/6</b></span>
+      <span>Tokens: <b id="tokenCounter">0</b></span>
+      <div style="display:flex; gap:4px;">
+        <button type="button" id="cleanPerTaskBtn" style="padding: 2px 7px; font-size: 0.7rem;" title="Auto-clear agent memory before each new task (ideal for Crisis, QA & Release agents)">🧹 Clean/Task: OFF</button>
+        <button type="button" id="sleepToggleBtn" style="padding: 2px 7px; font-size: 0.7rem;">💤 Sleep</button>
+        <button type="button" id="stopSpeechBtn" style="padding: 2px 7px; font-size: 0.7rem;">Mute</button>
+        <button type="button" id="clearChatBtn" style="padding: 2px 7px; font-size: 0.7rem;">Clear</button>
+      </div>
+    </div>
+
+    <div class="agent-config-bar">
+      <label for="agentProjectSelect">🗂 Proj:</label>
+      <select id="agentProjectSelect" title="Move this agent to another project"></select>
+      <button type="button" id="cloneAgentBtn" style="padding: 2px 6px; font-size: 0.68rem;" title="Duplicate this specialist into the current project">⧉ Clone</button>
+
+      <label for="agentEngineSelect">🧠 Engine:</label>
+      <select id="agentEngineSelect" title="Assign Gemini or Groq LPU model"></select>
+
+      <label for="agentVoiceSelect">🎙️ Voice:</label>
+      <select id="agentVoiceSelect" title="Local OS voice">
+        <option value="">Auto</option>
+      </select>
+      <span class="voice-slider-group">
+        P <input type="range" id="agentPitchSlider" min="0.6" max="1.4" step="0.05" value="0.95" />
+      </span>
+      <span class="voice-slider-group">
+        S <input type="range" id="agentRateSlider" min="0.7" max="1.4" step="0.05" value="1.04" />
+      </span>
+      <button type="button" id="testVoiceBtn" style="padding: 2px 6px; font-size: 0.68rem;">▶</button>
+    </div>
+
+    <form class="task-bar" id="taskForm">
+      <input type="text" id="taskInput" placeholder="Assign task (e.g., 'Inspect repo, fix bug in app.js, and request permission to push & test')..." required />
+      <button type="submit" style="border-color: #14b8a6; color: #2dd4bf;">⚡ Assign</button>
+    </form>
+
+    <div class="messages" id="messagesContainer"></div>
+    <div class="mention-popup" id="mentionPopup"></div>
+
+    <form class="chat-input-area" id="chatForm">
+      <textarea id="chatInput" placeholder="Message active agent, '@AgentName', or ask to inspect/fix your GitHub repo..." required></textarea>
+      <button type="submit" class="primary" id="sendBtn">Send</button>
+    </form>
+  </section>
+</main>
+
+<script type="importmap">
+  {
+    "imports": {
+      "three": "https://unpkg.com/three@0.169.0/three.module.js",
+      "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+    }
+  }
+</script>
+
+<script type="module">
+  import * as THREE from 'three';
+  import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+  // ==========================================
+  // 1. MULTI-PROJECT, MULTI-PROVIDER & GITHUB STATE
+  // ==========================================
+  const STORAGE_KEY = 'gemini_foundry_agents_v10';
+  const GROQ_BASE = 'https://api.groq.com/openai/v1';
+  const GH_BASE = 'https://api.github.com';
+  const GROQ_NON_CHAT_KEYWORDS = ['whisper', 'orpheus', 'guard', 'safeguard', 'tts', 'embed'];
+  const MAX_HISTORY_TURNS = 6;
+  const MAX_DELEGATION_HOPS = 3;
+
+  const IGNORED_TREE_PATTERNS = [
+    /^node_modules\//, /^dist\//, /^build\//, /^\.git\//,
+    /package-lock\.json$/, /yarn\.lock$/, /pnpm-lock\.yaml$/,
+    /\.(png|jpg|jpeg|gif|svg|ico|webp|mp3|mp4|woff2?|ttf|eot|zip|pdf)$/i
+  ];
+
+  const ARCHETYPE_VOICE_PROFILES = {
+    architect: { pitch: 0.95, rate: 1.04 },
+    coder:     { pitch: 1.08, rate: 1.10 },
+    analyst:   { pitch: 1.02, rate: 1.02 },
+    creative:  { pitch: 1.15, rate: 0.98 },
+    guardian:  { pitch: 0.84, rate: 0.96 }
+  };
+
+  const DEFAULT_GEMINI_MODELS = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.8-flash',
+    'gemini-4-argon'
+  ];
+
+  const DEFAULT_GROQ_MODELS = [
+    'llama-3.3-70b-versatile',
+    'openai/gpt-oss-120b',
+    'qwen/qwen3-32b',
+    'llama-3.1-8b-instant'
+  ];
+
+  const DEFAULT_PROJECTS = [
+    { id: 'proj-default', name: 'Core Systems Workspace', repo: '', branch: 'main' }
+  ];
+
+  const DEFAULT_AGENTS = [
+    {
+      id: 'agent-default-1',
+      projectId: 'proj-default',
+      name: 'Architect Prime',
+      role: 'Lead System Architect',
+      specialty: 'Orchestration, GitHub repo inspection, bug fixes & multi-provider routing',
+      archetype: 'architect',
+      isLead: true,
+      cleanPerTask: false,
+      capabilities: ['gh_read', 'gh_commit', 'gh_test', 'mesh', 'artifacts'],
+      provider: 'gemini',
+      model: 'gemini-3.5-flash-lite',
+      primaryColor: '#56b4f9',
+      secondaryColor: '#38f2ff',
+      symbolCount: 4,
+      voiceName: '',
+      voicePitch: 0.95,
+      voiceRate: 1.04,
+      sleeping: false,
+      status: 'IDLE',
+      systemPrompt: 'You are Architect Prime, the Lead System Architect. Coordinate specialists strictly when a concrete deliverable requires isolation. Diagnose bugs carefully and emit permission-gated GitHub commits or test runs only when needed.',
+      history: [
+        { role: 'model', text: 'Architect Prime online (v10 Token-Optimized). Old GitHub file reads are auto-pruned from history, non-lead specialists use strict output contracts, and ephemeral Clean/Task mode is available for Crisis, QA, and Release agents.' }
+      ]
+    }
+  ];
+
+  function inferCapabilities(roleText, isLead = false) {
+    if (isLead) return ['gh_read', 'gh_commit', 'gh_test', 'mesh', 'artifacts'];
+    const r = (roleText || '').toLowerCase();
+    if (/(crisis|incident|triage|log|monitor)/.test(r)) return ['gh_read'];
+    if (/(qa|test|playwright|automation)/.test(r)) return ['gh_read', 'gh_test'];
+    if (/(release|version|deploy|ci)/.test(r)) return ['gh_read', 'gh_commit', 'gh_test'];
+    if (/(finan|data|sql|analy|csv|report)/.test(r)) return ['artifacts'];
+    return ['gh_read', 'artifacts'];
+  }
+
+  function loadSavedState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY)
+        || localStorage.getItem('gemini_foundry_agents_v9')
+        || localStorage.getItem('gemini_foundry_agents_v8');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const projects = Array.isArray(parsed.projects) && parsed.projects.length > 0
+          ? parsed.projects
+          : structuredClone(DEFAULT_PROJECTS);
+        const validProjIds = new Set(projects.map(p => p.id));
+
+        if (Array.isArray(parsed.agents) && parsed.agents.length > 0) {
+          parsed.agents.forEach((a, idx) => {
+            a.status = a.sleeping ? 'SLEEPING' : 'IDLE';
+            a.projectId = validProjIds.has(a.projectId) ? a.projectId : projects[0].id;
+            a.provider = a.provider || 'gemini';
+            a.model = a.model || (a.provider === 'groq' ? DEFAULT_GROQ_MODELS[0] : DEFAULT_GEMINI_MODELS[0]);
+            a.isLead = typeof a.isLead === 'boolean' ? a.isLead : (idx === 0 || a.archetype === 'architect');
+            a.cleanPerTask = typeof a.cleanPerTask === 'boolean' ? a.cleanPerTask : /(crisis|triage|qa|release)/i.test(a.role || '');
+            a.capabilities = Array.isArray(a.capabilities) ? a.capabilities : inferCapabilities(a.role, a.isLead);
+            const def = ARCHETYPE_VOICE_PROFILES[a.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+            if (typeof a.voiceName !== 'string') a.voiceName = '';
+            if (typeof a.voicePitch !== 'number') a.voicePitch = def.pitch;
+            if (typeof a.voiceRate !== 'number') a.voiceRate = def.rate;
+          });
+          return {
+            projects,
+            activeProjectId: parsed.activeProjectId || projects[0].id,
+            agents: parsed.agents,
+            activeAgentId: parsed.activeAgentId || parsed.agents[0].id,
+            totalTokens: parsed.totalTokens || 0,
+            geminiModels: Array.isArray(parsed.geminiModels) && parsed.geminiModels.length ? parsed.geminiModels : [...DEFAULT_GEMINI_MODELS],
+            groqModels: Array.isArray(parsed.groqModels) && parsed.groqModels.length ? parsed.groqModels : [...DEFAULT_GROQ_MODELS]
+          };
+        }
+      }
+    } catch (e) {
+      console.warn('Restore failed:', e);
+    }
+    return {
+      projects: structuredClone(DEFAULT_PROJECTS),
+      activeProjectId: DEFAULT_PROJECTS[0].id,
+      agents: structuredClone(DEFAULT_AGENTS),
+      activeAgentId: DEFAULT_AGENTS[0].id,
+      totalTokens: 0,
+      geminiModels: [...DEFAULT_GEMINI_MODELS],
+      groqModels: [...DEFAULT_GROQ_MODELS]
+    };
+  }
+
+  const restored = loadSavedState();
+  const state = {
+    geminiKey: '',
+    groqKey: '',
+    githubToken: '',
+    ghRepos: [],
+    geminiModels: restored.geminiModels,
+    groqModels: restored.groqModels,
+    projects: restored.projects,
+    activeProjectId: restored.activeProjectId,
+    totalTokens: restored.totalTokens,
+    activeAgentId: restored.activeAgentId,
+    voiceEnabled: true,
+    agentMeshEnabled: true,
+    speechEnergy: 0.0,
+    activeRelayBeam: null,
+    sandboxHandle: null,
+    agents: restored.agents
+  };
+
+  const saveStatusEl = document.getElementById('saveStatus');
+  function persistAgents() {
+    try {
+      const serializable = state.agents.map(a => ({
+        ...a,
+        status: a.sleeping ? 'SLEEPING' : 'IDLE'
+      }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        projects: state.projects,
+        activeProjectId: state.activeProjectId,
+        agents: serializable,
+        activeAgentId: state.activeAgentId,
+        totalTokens: state.totalTokens,
+        geminiModels: state.geminiModels,
+        groqModels: state.groqModels
+      }));
+      if (saveStatusEl) {
+        const proj = getActiveProject();
+        const repoTag = proj?.repo ? ` • GH: ${proj.repo}` : '';
+        saveStatusEl.textContent = `● Saved ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}${repoTag}`;
+      }
+    } catch (e) {}
+  }
+
+  const geminiKeyInput = document.getElementById('geminiKeyInput');
+  const groqKeyInput = document.getElementById('groqKeyInput');
+  const githubTokenInput = document.getElementById('githubTokenInput');
+  const persistKeyChk = document.getElementById('persistKeyChk');
+
+  (function restoreKeys() {
+    const gLocal = localStorage.getItem('gemini_foundry_key');
+    const gSession = sessionStorage.getItem('gemini_foundry_key');
+    const qLocal = localStorage.getItem('groq_api_key');
+    const qSession = sessionStorage.getItem('groq_api_key');
+    const ghLocal = localStorage.getItem('github_foundry_pat');
+    const ghSession = sessionStorage.getItem('github_foundry_pat');
+
+    if (gLocal || qLocal || ghLocal) persistKeyChk.checked = true;
+    state.geminiKey = gLocal || gSession || '';
+    state.groqKey = qLocal || qSession || '';
+    state.githubToken = ghLocal || ghSession || '';
+
+    geminiKeyInput.value = state.geminiKey;
+    groqKeyInput.value = state.groqKey;
+    githubTokenInput.value = state.githubToken;
+  })();
+
+  function syncApiKeys() {
+    state.geminiKey = geminiKeyInput.value.trim();
+    state.groqKey = groqKeyInput.value.trim();
+    state.githubToken = githubTokenInput.value.trim();
+
+    ['gemini_foundry_key', 'groq_api_key', 'github_foundry_pat'].forEach(k => {
+      sessionStorage.removeItem(k);
+      localStorage.removeItem(k);
+    });
+
+    const targetStore = persistKeyChk.checked ? localStorage : sessionStorage;
+    if (state.geminiKey) targetStore.setItem('gemini_foundry_key', state.geminiKey);
+    if (state.groqKey) targetStore.setItem('groq_api_key', state.groqKey);
+    if (state.githubToken) targetStore.setItem('github_foundry_pat', state.githubToken);
+  }
+  geminiKeyInput.addEventListener('input', syncApiKeys);
+  groqKeyInput.addEventListener('input', syncApiKeys);
+  githubTokenInput.addEventListener('input', syncApiKeys);
+  persistKeyChk.addEventListener('change', syncApiKeys);
+
+  // ==========================================
+  // 2. PROJECT WORKSPACE MANAGEMENT
+  // ==========================================
+  const projectSelect = document.getElementById('projectSelect');
+  const agentProjectSelect = document.getElementById('agentProjectSelect');
+  const projectRepoInput = document.getElementById('projectRepoInput');
+  const projectBranchInput = document.getElementById('projectBranchInput');
+
+  function getActiveProject() {
+    if (state.activeProjectId === 'ALL') return null;
+    return state.projects.find(p => p.id === state.activeProjectId) || state.projects[0];
+  }
+
+  function getVisibleAgents() {
+    if (state.activeProjectId === 'ALL') return state.agents;
+    const filtered = state.agents.filter(a => a.projectId === state.activeProjectId);
+    return filtered.length > 0 ? filtered : [];
+  }
+
+  function renderProjectSelectors() {
+    projectSelect.innerHTML = '';
+    state.projects.forEach(p => {
+      const count = state.agents.filter(a => a.projectId === p.id).length;
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = `${p.name} (${count})`;
+      projectSelect.appendChild(opt);
+    });
+    const allOpt = document.createElement('option');
+    allOpt.value = 'ALL';
+    allOpt.textContent = `🌐 All Projects (${state.agents.length})`;
+    projectSelect.appendChild(allOpt);
+    projectSelect.value = state.activeProjectId;
+
+    agentProjectSelect.innerHTML = '';
+    state.projects.forEach(p => {
+      const opt = document.createElement('option');
+      opt.value = p.id;
+      opt.textContent = p.name;
+      agentProjectSelect.appendChild(opt);
+    });
+    const active = getActiveAgent();
+    if (active) agentProjectSelect.value = active.projectId;
+
+    const proj = getActiveProject();
+    if (proj) {
+      projectRepoInput.disabled = false;
+      projectBranchInput.disabled = false;
+      projectRepoInput.value = proj.repo || '';
+      projectBranchInput.value = proj.branch || 'main';
+    } else {
+      projectRepoInput.value = '';
+      projectRepoInput.disabled = true;
+      projectBranchInput.disabled = true;
+    }
+  }
+
+  function switchProject(projectId) {
+    state.activeProjectId = projectId;
+    renderProjectSelectors();
+    const visible = getVisibleAgents();
+    if (visible.length > 0 && !visible.some(a => a.id === state.activeAgentId)) {
+      switchAgent(visible[0].id);
+    } else {
+      renderTabs();
+      renderRoster();
+      syncStageRigs();
+      persistAgents();
+    }
+  }
+
+  projectSelect.addEventListener('change', () => switchProject(projectSelect.value));
+
+  document.getElementById('newProjectBtn').addEventListener('click', () => {
+    const name = prompt('New Project Name:');
+    if (!name || !name.trim()) return;
+    const repo = prompt('Optional GitHub Repository (owner/repo):', '') || '';
+    const newProj = { id: 'proj-' + Date.now(), name: name.trim(), repo: repo.trim(), branch: 'main' };
+    state.projects.push(newProj);
+    state.activeProjectId = newProj.id;
+    persistAgents(); renderProjectSelectors(); renderTabs(); renderRoster(); syncStageRigs();
+  });
+
+  document.getElementById('deleteProjectBtn').addEventListener('click', () => {
+    if (state.activeProjectId === 'ALL' || state.projects.length <= 1) {
+      alert('Cannot delete the last remaining project.');
+      return;
+    }
+    const proj = getActiveProject();
+    if (!confirm(`Delete project "${proj.name}"? Its agents will be moved to "${state.projects[0].name}".`)) return;
+    const fallbackId = state.projects.find(p => p.id !== proj.id).id;
+    state.agents.forEach(a => { if (a.projectId === proj.id) a.projectId = fallbackId; });
+    state.projects = state.projects.filter(p => p.id !== proj.id);
+    switchProject(fallbackId);
+  });
+
+  document.getElementById('saveProjectRepoBtn').addEventListener('click', () => {
+    const proj = getActiveProject();
+    if (!proj) return;
+    proj.repo = projectRepoInput.value.trim();
+    proj.branch = projectBranchInput.value.trim() || 'main';
+    persistAgents();
+    addSystemNote(`Bound project "${proj.name}" to GitHub repo "${proj.repo || 'none'}" (branch: ${proj.branch}).`);
+  });
+
+  agentProjectSelect.addEventListener('change', () => {
+    const agent = getActiveAgent();
+    const targetProj = state.projects.find(p => p.id === agentProjectSelect.value);
+    if (!agent || !targetProj) return;
+    agent.projectId = targetProj.id;
+    persistAgents(); renderProjectSelectors();
+    if (state.activeProjectId !== 'ALL' && state.activeProjectId !== targetProj.id) switchProject(targetProj.id);
+    else { renderTabs(); renderRoster(); syncStageRigs(); }
+    addSystemNote(`Moved ${agent.name} to project "${targetProj.name}".`);
+  });
+
+  document.getElementById('cloneAgentBtn').addEventListener('click', () => {
+    const src = getActiveAgent();
+    if (!src) return;
+    const targetProjId = state.activeProjectId === 'ALL' ? src.projectId : state.activeProjectId;
+    const clone = {
+      ...structuredClone(src),
+      id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      projectId: targetProjId,
+      name: `${src.name} II`,
+      status: 'IDLE',
+      sleeping: false,
+      history: [{ role: 'model', text: `${src.name} II cloned into this project workspace.` }]
+    };
+    state.agents.push(clone);
+    persistAgents(); renderProjectSelectors(); switchAgent(clone.id);
+  });
+
+  // ==========================================
+  // 3. GITHUB REST API (FILTERED TREE + SAFE READ/COMMIT)
+  // ==========================================
+  function ghHeaders() {
+    const h = { 'Accept': 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    if (state.githubToken) h['Authorization'] = `Bearer ${state.githubToken}`;
+    return h;
+  }
+
+  document.getElementById('verifyGithubBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.githubToken) { alert('Enter your GitHub Personal Access Token (PAT) first.'); return; }
+    const btn = document.getElementById('verifyGithubBtn');
+    btn.disabled = true; btn.textContent = 'Checking...';
+    try {
+      const userRes = await fetch(`${GH_BASE}/user`, { headers: ghHeaders() });
+      if (!userRes.ok) throw new Error(`GitHub Auth failed (${userRes.status})`);
+      const user = await userRes.json();
+      const reposRes = await fetch(`${GH_BASE}/user/repos?per_page=100&sort=updated`, { headers: ghHeaders() });
+      const repos = reposRes.ok ? await reposRes.json() : [];
+      state.ghRepos = repos.map(r => r.full_name);
+
+      const dl = document.getElementById('ghReposDatalist');
+      dl.innerHTML = '';
+      state.ghRepos.forEach(full => {
+        const opt = document.createElement('option');
+        opt.value = full;
+        dl.appendChild(opt);
+      });
+      addSystemNote(`GitHub connected as @${user.login} (${state.ghRepos.length} repositories accessible).`);
+    } catch (err) { alert(`GitHub check failed: ${err.message}`); }
+    finally { btn.disabled = false; btn.textContent = 'GitHub'; }
+  });
+
+  async function githubFetchTree(repo, branch = 'main') {
+    const res = await fetch(`${GH_BASE}/repos/${repo}/git/trees/${encodeURIComponent(branch)}?recursive=1`, { headers: ghHeaders() });
+    if (!res.ok) throw new Error(`GitHub Tree error (${res.status}) for ${repo}@${branch}`);
+    const data = await res.json();
+    const filtered = (data.tree || [])
+      .filter(item => item.type === 'blob')
+      .map(item => item.path)
+      .filter(path => !IGNORED_TREE_PATTERNS.some(rx => rx.test(path)))
+      .slice(0, 150);
+    return filtered.join('\n') || '(No relevant source files found)';
+  }
+
+  async function githubReadFile(repo, path, branch = 'main') {
+    const cleanPath = path.replace(/^\/+/, '');
+    const res = await fetch(`${GH_BASE}/repos/${repo}/contents/${cleanPath}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
+    if (!res.ok) throw new Error(`GitHub Read error (${res.status}) for ${repo}/${cleanPath}`);
+    const data = await res.json();
+    if (!data.content) throw new Error('File is empty or binary.');
+    const binary = atob(data.content.replace(/\n/g, ''));
+    const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+    return new TextDecoder().decode(bytes);
+  }
+
+  async function githubCommitFile(repo, branch, path, message, rawContent) {
+    if (!state.githubToken) throw new Error('GitHub PAT is required to upload/commit files.');
+    const cleanPath = path.replace(/^\/+/, '');
+    const apiUrl = `${GH_BASE}/repos/${repo}/contents/${cleanPath}`;
+
+    let existingSha = undefined;
+    const checkRes = await fetch(`${apiUrl}?ref=${encodeURIComponent(branch)}`, { headers: ghHeaders() });
+    if (checkRes.ok) {
+      const existingData = await checkRes.json();
+      existingSha = existingData.sha;
+    }
+
+    const utf8Bytes = new TextEncoder().encode(rawContent);
+    let binary = '';
+    utf8Bytes.forEach(b => { binary += String.fromCharCode(b); });
+    const base64Content = btoa(binary);
+
+    const putRes = await fetch(apiUrl, {
+      method: 'PUT',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        message: message || `Update ${cleanPath} via Agent Foundry 3D`,
+        content: base64Content,
+        branch,
+        ...(existingSha ? { sha: existingSha } : {})
+      })
+    });
+
+    if (!putRes.ok) {
+      const errJson = await putRes.json().catch(() => ({}));
+      throw new Error(`GitHub Commit failed (${putRes.status}): ${errJson.message || putRes.statusText}`);
+    }
+    const result = await putRes.json();
+    return result.commit?.sha?.slice(0, 7) || 'committed';
+  }
+
+  async function githubTriggerAndCheckWorkflow(repo, workflowFile, branch = 'main') {
+    if (!state.githubToken) throw new Error('GitHub PAT is required to trigger GitHub Actions.');
+    const dispatchUrl = `${GH_BASE}/repos/${repo}/actions/workflows/${encodeURIComponent(workflowFile)}/dispatches`;
+    const res = await fetch(dispatchUrl, {
+      method: 'POST',
+      headers: { ...ghHeaders(), 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ref: branch })
+    });
+    if (!res.ok) {
+      const errJson = await res.json().catch(() => ({}));
+      throw new Error(`Workflow dispatch failed (${res.status}): ${errJson.message || res.statusText}`);
+    }
+    await new Promise(r => setTimeout(r, 2500));
+    const runsRes = await fetch(`${GH_BASE}/repos/${repo}/actions/runs?branch=${encodeURIComponent(branch)}&per_page=1`, { headers: ghHeaders() });
+    if (runsRes.ok) {
+      const runsData = await runsRes.json();
+      const latest = runsData.workflow_runs?.[0];
+      if (latest) {
+        return `Workflow "${workflowFile}" triggered on ${branch} -> Status: ${latest.status} (${latest.conclusion || 'running'}) | URL: ${latest.html_url}`;
+      }
+    }
+    return `Workflow "${workflowFile}" dispatched on ${repo}@${branch}.`;
+  }
+
+  // ==========================================
+  // 4. ENGINE DROPDOWNS & MODEL DISCOVERY
+  // ==========================================
+  const agentEngineSelect = document.getElementById('agentEngineSelect');
+  const spawnEngineSelect = document.getElementById('spawnEngineSelect');
+  const quickEngineSelect = document.getElementById('quickEngineSelect');
+
+  function rebuildEngineDropdowns() {
+    const buildGroups = (includeAuto = false) => {
+      let html = includeAuto ? `<option value="auto">Engine: Auto (Smart Route)</option>` : '';
+      if (state.geminiModels.length > 0) {
+        html += `<optgroup label="Google Gemini">`;
+        state.geminiModels.forEach(m => { html += `<option value="gemini:${m}">Gemini • ${m}</option>`; });
+        html += `</optgroup>`;
+      }
+      if (state.groqModels.length > 0) {
+        html += `<optgroup label="Groq LPU (Ultra-Fast)">`;
+        state.groqModels.forEach(m => { html += `<option value="groq:${m}">Groq • ${m}</option>`; });
+        html += `</optgroup>`;
+      }
+      return html;
+    };
+
+    agentEngineSelect.innerHTML = buildGroups(false);
+    spawnEngineSelect.innerHTML = buildGroups(true);
+    quickEngineSelect.innerHTML = buildGroups(true);
+
+    const active = getActiveAgent();
+    if (active) {
+      const val = `${active.provider}:${active.model}`;
+      if (![...agentEngineSelect.options].some(o => o.value === val)) {
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = `${active.provider === 'groq' ? 'Groq' : 'Gemini'} • ${active.model}`;
+        agentEngineSelect.appendChild(opt);
+      }
+      agentEngineSelect.value = val;
+    }
+  }
+
+  agentEngineSelect.addEventListener('change', () => {
+    const agent = getActiveAgent();
+    const [prov, ...rest] = agentEngineSelect.value.split(':');
+    agent.provider = prov;
+    agent.model = rest.join(':');
+    persistAgents(); updateHudEngineBadge(agent); renderRoster();
+    addSystemNote(`${agent.name} switched engine to ${agent.provider.toUpperCase()} (${agent.model}).`);
+  });
+
+  document.getElementById('fetchGeminiBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.geminiKey) { alert('Enter your Gemini API key first.'); return; }
+    const btn = document.getElementById('fetchGeminiBtn');
+    btn.disabled = true; btn.textContent = '...';
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(state.geminiKey)}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const valid = (data.models || [])
+        .filter(m => m.supportedGenerationMethods?.includes('generateContent'))
+        .map(m => m.name.replace('models/', ''))
+        .filter(name => /gemini-(3|4)/i.test(name) && !/(image|tts|live|transcribe|omni)/i.test(name));
+
+      if (valid.length > 0) {
+        valid.sort((a, b) => {
+          const score = (n) => n.includes('flash-lite') ? 1 : n.includes('flash') ? 2 : n.includes('argon') ? 3 : 4;
+          return score(a) - score(b);
+        });
+        state.geminiModels = valid;
+        rebuildEngineDropdowns(); persistAgents();
+        addSystemNote(`Gemini discovery complete: ${valid.length} models loaded (${valid[0]} prioritized).`);
+      }
+    } catch (err) { alert(`Gemini check failed: ${err.message}`); }
+    finally { btn.disabled = false; btn.textContent = 'Gemini'; }
+  });
+
+  document.getElementById('fetchGroqBtn').addEventListener('click', async () => {
+    syncApiKeys();
+    if (!state.groqKey) { alert('Enter your Groq API key first.'); return; }
+    const btn = document.getElementById('fetchGroqBtn');
+    btn.disabled = true; btn.textContent = '...';
+    const headers = { 'Authorization': `Bearer ${state.groqKey}`, 'Content-Type': 'application/json' };
+    try {
+      const res = await fetch(`${GROQ_BASE}/models`, { headers });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { data } = await res.json();
+      const candidates = (data || []).filter(m => m.active && !GROQ_NON_CHAT_KEYWORDS.some(k => m.id.toLowerCase().includes(k)));
+      const workingGroq = [];
+      for (const m of candidates) {
+        try {
+          const probe = await fetch(`${GROQ_BASE}/chat/completions`, {
+            method: 'POST', headers,
+            body: JSON.stringify({ model: m.id, messages: [{ role: 'user', content: 'hi' }], max_tokens: 1 })
+          });
+          if (probe.ok) workingGroq.push(m.id);
+        } catch (_) {}
+      }
+      if (workingGroq.length > 0) {
+        state.groqModels = workingGroq;
+        rebuildEngineDropdowns(); persistAgents();
+        addSystemNote(`Groq LPU discovery complete: ${workingGroq.length} working chat models verified.`);
+      }
+    } catch (err) { alert(`Groq check failed: ${err.message}`); }
+    finally { btn.disabled = false; btn.textContent = 'Groq'; }
+  });
+
+  // ==========================================
+  // 5. LOCAL SANDBOX & ARTIFACT ENGINE
+  // ==========================================
+  const mountSandboxBtn = document.getElementById('mountSandboxBtn');
+  mountSandboxBtn.addEventListener('click', async () => {
+    if (!('showDirectoryPicker' in window)) {
+      alert('Direct folder mounting is not supported in this browser. Agents still generate downloadable files, ZIPs, and PDFs.');
+      return;
+    }
+    try {
+      state.sandboxHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+      mountSandboxBtn.textContent = `📁 ${state.sandboxHandle.name}`;
+      mountSandboxBtn.classList.add('sandbox-mounted');
+      persistAgents();
+      addSystemNote(`Mounted local sandbox folder "${state.sandboxHandle.name}".`);
+    } catch (err) { if (err.name !== 'AbortError') alert(`Mount failed: ${err.message}`); }
+  });
+
+  function sanitizeSandboxParts(relativePath) {
+    return relativePath.replace(/\\/g, '/').split('/').map(s => s.trim()).filter(s => s && s !== '.' && s !== '..');
+  }
+
+  async function writeToSandbox(relativePath, data) {
+    if (!state.sandboxHandle) return false;
+    const parts = sanitizeSandboxParts(relativePath);
+    if (!parts.length) throw new Error('Invalid path.');
+    const fileName = parts.pop();
+    let dir = state.sandboxHandle;
+    for (const folder of parts) dir = await dir.getDirectoryHandle(folder, { create: true });
+    const fileHandle = await dir.getFileHandle(fileName, { create: true });
+    const writable = await fileHandle.createWritable();
+    await writable.write(data);
+    await writable.close();
+    return true;
+  }
+
+  function buildPdfBlob(title, bodyText) {
+    const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+    const margin = 48;
+    const maxLineWidth = doc.internal.pageSize.getWidth() - margin * 2;
+    const pageHeight = doc.internal.pageSize.getHeight();
+    doc.setFont('helvetica', 'bold'); doc.setFontSize(16);
+    doc.text(title.replace(/\.pdf$/i, ''), margin, 56);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(10.5);
+    let y = 86;
+    for (const line of doc.splitTextToSize(bodyText.trim(), maxLineWidth)) {
+      if (y > pageHeight - margin) { doc.addPage(); y = margin; }
+      doc.text(line, margin, y);
+      y += 15;
+    }
+    return doc.output('blob');
+  }
+
+  function triggerBlobDownload(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+  }
+
+  async function processAgentArtifacts(rawText) {
+    const artifacts = [];
+    let cleanedText = rawText;
+
+    for (const match of rawText.matchAll(/\[\[PDF:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/PDF\]\]/gi)) {
+      const filename = match[1].trim().toLowerCase().endsWith('.pdf') ? match[1].trim() : `${match[1].trim()}.pdf`;
+      try {
+        const blob = buildPdfBlob(filename, match[2].trim());
+        const savedInSandbox = await writeToSandbox(filename, blob).catch(() => false);
+        triggerBlobDownload(blob, filename);
+        artifacts.push({ name: filename, type: 'PDF', savedInSandbox, blob });
+      } catch (err) { artifacts.push({ name: filename, type: 'ERROR', error: err.message }); }
+      cleanedText = cleanedText.replace(match[0], `\n📄 [Generated PDF: ${filename}]\n`);
+    }
+
+    for (const match of rawText.matchAll(/\[\[ZIP:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/ZIP\]\]/gi)) {
+      const zipName = match[1].trim().toLowerCase().endsWith('.zip') ? match[1].trim() : `${match[1].trim()}.zip`;
+      try {
+        const zip = new window.JSZip();
+        const sections = match[2].split(/^===\s*(.+?)\s*===$/gm);
+        let count = 0;
+        for (let i = 1; i < sections.length; i += 2) {
+          const cleanRel = sanitizeSandboxParts(sections[i].trim()).join('/');
+          const content = (sections[i + 1] || '').replace(/^\r?\n/, '');
+          if (cleanRel) {
+            zip.file(cleanRel, content); count++;
+            if (state.sandboxHandle) await writeToSandbox(cleanRel, content).catch(() => {});
+          }
+        }
+        if (count === 0) { zip.file('README.md', match[2].trim()); count = 1; }
+        const blob = await zip.generateAsync({ type: 'blob' });
+        const savedInSandbox = await writeToSandbox(zipName, blob).catch(() => false);
+        triggerBlobDownload(blob, zipName);
+        artifacts.push({ name: `${zipName} (${count} files)`, downloadName: zipName, type: 'ZIP', savedInSandbox, blob });
+      } catch (err) { artifacts.push({ name: zipName, type: 'ERROR', error: err.message }); }
+      cleanedText = cleanedText.replace(match[0], `\n📦 [Built System Archive: ${zipName}]\n`);
+    }
+
+    for (const match of rawText.matchAll(/\[\[FILE:\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/FILE\]\]/gi)) {
+      const relPath = match[1].trim();
+      const baseName = sanitizeSandboxParts(relPath).pop() || 'artifact.txt';
+      const content = match[2].replace(/^\r?\n/, '');
+      try {
+        const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+        const savedInSandbox = await writeToSandbox(relPath, content).catch(() => false);
+        if (!savedInSandbox) triggerBlobDownload(blob, baseName);
+        artifacts.push({ name: relPath, downloadName: baseName, type: 'FILE', savedInSandbox, blob });
+      } catch (err) { artifacts.push({ name: relPath, type: 'ERROR', error: err.message }); }
+      cleanedText = cleanedText.replace(match[0], `\n💾 [Created File: ${relPath}]\n`);
+    }
+
+    return { cleanedText: cleanedText.trim(), artifacts };
+  }
+
+  // ==========================================
+  // 6. ZERO-COST BROWSER VOICE ENGINE
+  // ==========================================
+  const agentVoiceSelect = document.getElementById('agentVoiceSelect');
+  const agentPitchSlider = document.getElementById('agentPitchSlider');
+  const agentRateSlider = document.getElementById('agentRateSlider');
+  let availableVoices = [];
+
+  function loadVoices() {
+    if (!('speechSynthesis' in window)) return;
+    availableVoices = window.speechSynthesis.getVoices();
+    const cur = getActiveAgent()?.voiceName || '';
+    agentVoiceSelect.innerHTML = '<option value="">Auto</option>';
+    availableVoices.forEach(v => {
+      const opt = document.createElement('option');
+      opt.value = v.name; opt.textContent = `${v.name} (${v.lang})`;
+      agentVoiceSelect.appendChild(opt);
+    });
+    agentVoiceSelect.value = cur;
+  }
+  loadVoices();
+  if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices;
+
+  function syncVoiceControlsUI(agent) {
+    if (!agent) return;
+    const def = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+    agentVoiceSelect.value = agent.voiceName || '';
+    agentPitchSlider.value = agent.voicePitch ?? def.pitch;
+    agentRateSlider.value = agent.voiceRate ?? def.rate;
+  }
+
+  agentVoiceSelect.addEventListener('change', () => { getActiveAgent().voiceName = agentVoiceSelect.value; persistAgents(); });
+  agentPitchSlider.addEventListener('input', () => { getActiveAgent().voicePitch = parseFloat(agentPitchSlider.value); persistAgents(); });
+  agentRateSlider.addEventListener('input', () => { getActiveAgent().voiceRate = parseFloat(agentRateSlider.value); persistAgents(); });
+  document.getElementById('testVoiceBtn').addEventListener('click', () => {
+    const a = getActiveAgent();
+    if (a.sleeping) wakeAgent(a);
+    speakText(`${a.name} online.`, a, true);
+  });
+
+  function stopSpeaking() {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    state.speechEnergy = 0;
+    const active = getActiveAgent();
+    if (active && active.status === 'SPEAKING') setAgentStatus(active, active.sleeping ? 'SLEEPING' : 'IDLE');
+  }
+
+  function speakText(text, agent, forceSpeak = false) {
+    if ((!state.voiceEnabled && !forceSpeak) || !('speechSynthesis' in window) || agent.sleeping) {
+      setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE');
+      return;
+    }
+    const spoken = text
+      .replace(/\[\[(DELEGATE|SPAWN|READ_FILE|GH_TREE|GH_READ|GH_TEST):[\s\S]*?\]\]/g, '')
+      .replace(/\[\[(FILE|PDF|ZIP|GH_COMMIT):[\s\S]*?\[\[\/\1\]\]/gi, ' Action prepared. ')
+      .replace(/```[\s\S]*?```/g, ' Code block. ')
+      .replace(/[*#_~>\[\]`]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (!spoken) return;
+
+    window.speechSynthesis.cancel();
+    if (availableVoices.length === 0) availableVoices = window.speechSynthesis.getVoices();
+    const u = new SpeechSynthesisUtterance(spoken);
+    const def = ARCHETYPE_VOICE_PROFILES[agent.archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+
+    if (agent.voiceName) {
+      const v = availableVoices.find(x => x.name === agent.voiceName);
+      if (v) u.voice = v;
+    } else {
+      const en = availableVoices.filter(v => v.lang.startsWith('en'));
+      if (en.length) u.voice = en[Math.abs(Object.keys(ARCHETYPE_VOICE_PROFILES).indexOf(agent.archetype)) % en.length];
+    }
+    u.pitch = agent.voicePitch ?? def.pitch;
+    u.rate = agent.voiceRate ?? def.rate;
+    u.onstart = () => { setAgentStatus(agent, 'SPEAKING'); state.speechEnergy = 0.85; };
+    u.onboundary = (e) => { if (e.name === 'word') state.speechEnergy = 0.75 + Math.random() * 0.35; };
+    u.onend = u.onerror = () => { state.speechEnergy = 0; setAgentStatus(agent, agent.sleeping ? 'SLEEPING' : 'IDLE'); };
+    window.speechSynthesis.speak(u);
+  }
+
+  const voiceToggleBtn = document.getElementById('voiceToggleBtn');
+  voiceToggleBtn.addEventListener('click', () => {
+    state.voiceEnabled = !state.voiceEnabled;
+    voiceToggleBtn.textContent = state.voiceEnabled ? '🔊 Voice' : '🔇 Muted';
+    voiceToggleBtn.classList.toggle('active-toggle', state.voiceEnabled);
+    if (!state.voiceEnabled) stopSpeaking();
+  });
+
+  const autoMeshBtn = document.getElementById('autoMeshBtn');
+  autoMeshBtn.addEventListener('click', () => {
+    state.agentMeshEnabled = !state.agentMeshEnabled;
+    autoMeshBtn.textContent = state.agentMeshEnabled ? '🔗 Mesh' : '⛓️‍💥 Solo';
+    autoMeshBtn.classList.toggle('active-toggle', state.agentMeshEnabled);
+  });
+  document.getElementById('stopSpeechBtn').addEventListener('click', stopSpeaking);
+
+  // ==========================================
+  // 7. TOKEN-OPTIMIZED ROUTING, CONTRACTS & STREAMING
+  // ==========================================
+  const ARCHETYPE_DEFAULT_COLORS = {
+    architect: { p: '#56b4f9', s: '#38f2ff' },
+    coder:     { p: '#10b981', s: '#6ee7b7' },
+    analyst:   { p: '#8b5cf6', s: '#f472b6' },
+    creative:  { p: '#f59e0b', s: '#fde047' },
+    guardian:  { p: '#ef4444', s: '#fca5a5' }
+  };
+
+  function pickArchetypeFromText(txt) {
+    const t = txt.toLowerCase();
+    if (/(code|dev|program|software|web|engineer|sql|frontend|backend|script|api|parser|regex|test|bug|fix)/.test(t)) return 'coder';
+    if (/(data|science|math|research|bio|astro|analy|qa|finan|pdf|report)/.test(t)) return 'analyst';
+    if (/(art|write|design|music|story|creative|ui|ux|3d|brand)/.test(t)) return 'creative';
+    if (/(sec|guard|medic|ops|audit|protect|cyber|defen|crisis|triage)/.test(t)) return 'guardian';
+    return 'architect';
+  }
+
+  function resolveDefaultEngine(requestedEngine, archetype) {
+    const hasGemini = Boolean(state.geminiKey);
+    const hasGroq = Boolean(state.groqKey);
+
+    if (requestedEngine && requestedEngine !== 'auto' && requestedEngine.includes(':')) {
+      const [prov, ...rest] = requestedEngine.split(':');
+      const model = rest.join(':');
+      if (prov === 'gemini' && hasGemini) return { provider: 'gemini', model };
+      if (prov === 'groq' && hasGroq) return { provider: 'groq', model };
+    }
+    if (hasGroq && !hasGemini) return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
+    if (hasGemini && !hasGroq) return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
+    if (hasGroq && archetype === 'coder') return { provider: 'groq', model: state.groqModels[0] || DEFAULT_GROQ_MODELS[0] };
+    return { provider: 'gemini', model: state.geminiModels[0] || DEFAULT_GEMINI_MODELS[0] };
+  }
+
+  async function generateAgentBlueprint(rolePrompt) {
+    const inferredArchetype = pickArchetypeFromText(rolePrompt);
+    const defaultPal = ARCHETYPE_DEFAULT_COLORS[inferredArchetype] || ARCHETYPE_DEFAULT_COLORS.architect;
+
+    if (!state.geminiKey) {
+      return {
+        name: rolePrompt.split(' ').slice(0, 2).map(w => w[0]?.toUpperCase() + w.slice(1)).join(' ') || 'Specialist',
+        role: rolePrompt,
+        specialty: `Specialized assistant for ${rolePrompt}`,
+        archetype: inferredArchetype,
+        primaryColor: defaultPal.p,
+        secondaryColor: defaultPal.s,
+        symbolCount: 4,
+        systemPrompt: `You are an expert ${rolePrompt}.`
+      };
+    }
+
+    const schemaPrompt = `Create a compact JSON profile for an AI specialist agent with role: "${rolePrompt}".
+Return ONLY valid JSON with keys:
+- "name": short 2-word unique agent title
+- "role": clean role label
+- "specialty": 6-word summary
+- "archetype": closest match from ["coder", "architect", "analyst", "creative", "guardian"]
+- "primaryColor": armor hex color
+- "secondaryColor": visor glow hex color
+- "symbolCount": integer 4 to 6
+- "systemPrompt": concise 1-sentence instruction focused strictly on concrete deliverables.`;
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${state.geminiModels[0]}:generateContent?key=${encodeURIComponent(state.geminiKey)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: schemaPrompt }] }],
+        generationConfig: { responseMimeType: 'application/json', temperature: 0.3, maxOutputTokens: 220 }
+      })
+    });
+
+    if (!res.ok) throw new Error(`Blueprint API error (${res.status})`);
+    const data = await res.json();
+    if (data.usageMetadata?.totalTokenCount) state.totalTokens += data.usageMetadata.totalTokenCount;
+    return JSON.parse(data.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+  }
+
+  async function createAndRegisterAgent(roleText, { autoSwitch = true, speakGreeting = true, engineOverride = 'auto', projectId = null, isLead = false } = {}) {
+    const bp = await generateAgentBlueprint(roleText);
+    const archetype = ['coder', 'architect', 'analyst', 'creative', 'guardian'].includes(bp.archetype)
+      ? bp.archetype
+      : pickArchetypeFromText(roleText);
+    const defaultPal = ARCHETYPE_DEFAULT_COLORS[archetype];
+    const voiceDef = ARCHETYPE_VOICE_PROFILES[archetype] || ARCHETYPE_VOICE_PROFILES.architect;
+    const engine = resolveDefaultEngine(engineOverride, archetype);
+    const targetProjectId = projectId || (state.activeProjectId === 'ALL' ? state.projects[0].id : state.activeProjectId);
+
+    const strictContract = isLead
+      ? ''
+      : ' OUTPUT CONTRACT: Return ONLY the requested concrete artifact (exact code, diff, JSON, or <=5 crisp bullets). NO greetings, NO intro/outro, NO filler.';
+
+    const greeting = `${bp.name} online [${engine.provider.toUpperCase()}: ${engine.model}].`;
+    const newAgent = {
+      id: 'agent-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+      projectId: targetProjectId,
+      name: bp.name || 'Specialist',
+      role: bp.role || roleText,
+      specialty: bp.specialty || roleText,
+      archetype,
+      isLead,
+      cleanPerTask: /(crisis|triage|qa|release)/i.test(roleText),
+      capabilities: inferCapabilities(roleText, isLead),
+      provider: engine.provider,
+      model: engine.model,
+      primaryColor: bp.primaryColor || defaultPal.p,
+      secondaryColor: bp.secondaryColor || defaultPal.s,
+      symbolCount: bp.symbolCount || 4,
+      voiceName: '',
+      voicePitch: voiceDef.pitch,
+      voiceRate: voiceDef.rate,
+      sleeping: false,
+      status: 'IDLE',
+      systemPrompt: (bp.systemPrompt || `You are a ${roleText}.`) + strictContract,
+      history: [{ role: 'model', text: greeting, confirmedModel: `${engine.provider}:${engine.model}` }]
+    };
+
+    state.agents.push(newAgent);
+    persistAgents(); renderProjectSelectors(); renderTabs(); renderRoster(); syncStageRigs();
+
+    if (autoSwitch) {
+      switchAgent(newAgent.id);
+      if (speakGreeting) speakText(greeting, newAgent);
+    }
+    return newAgent;
+  }
+
+  function buildRosterSystemInstruction(agent) {
+    const caps = Array.isArray(agent.capabilities) ? agent.capabilities : inferCapabilities(agent.role, agent.isLead);
+    const agentProject = state.projects.find(p => p.id === agent.projectId) || state.projects[0];
+    const parts = [agent.systemPrompt];
+
+    const hasAnyGh = caps.includes('gh_read') || caps.includes('gh_commit') || caps.includes('gh_test');
+    if (hasAnyGh) {
+      const repoContext = agentProject?.repo
+        ? `Repo: "${agentProject.repo}" (branch: "${agentProject.branch || 'main'}")`
+        : `No repo bound yet.`;
+      parts.push(`\n[GITHUB: ${repoContext}]`);
+      if (caps.includes('gh_read')) {
+        parts.push(`- Read tree: [[GH_TREE: owner/repo | branch]]\n- Read file: [[GH_READ: owner/repo | path | branch]]`);
+      }
+      if (caps.includes('gh_commit')) {
+        parts.push(`- Propose commit (user approval required): [[GH_COMMIT: owner/repo | branch | path | message]] ...full file... [[/GH_COMMIT]]`);
+      }
+      if (caps.includes('gh_test')) {
+        parts.push(`- Propose CI workflow (user approval required): [[GH_TEST: owner/repo | workflow.yml | branch]]`);
+      }
+    }
+
+    if (caps.includes('artifacts')) {
+      parts.push(`\n[LOCAL ARTIFACTS]: [[FILE: path]]...[[/FILE]] | [[PDF: name.pdf]]...[[/PDF]] | [[ZIP: name.zip]] === file === ... [[/ZIP]]`);
+    }
+
+    // Only Lead agents with 'mesh' capability receive SPAWN/DELEGATE instructions
+    if (agent.isLead && state.agentMeshEnabled && caps.includes('mesh')) {
+      const projectPeers = state.agents.filter(a => a.id !== agent.id && a.projectId === agent.projectId);
+      const peerList = projectPeers.length > 0
+        ? projectPeers.map(p => `- "${p.name}" (${p.role}, ${p.provider}:${p.model})`).join('\n')
+        : '(None)';
+
+      parts.push(`
+[DELEGATION & STRICT SPAWN POLICY]
+Project teammates:
+${peerList}
+- Delegate: [[DELEGATE: ExactPeerName | concrete task]]
+- Spawn (STRICT LAST RESORT): [[SPAWN: Role Title | provider:model | short reason | concrete task]]
+  * NEVER spawn generic roles (Researcher, Assistant, Advisor, Helper, Generalist).
+  * NEVER spawn if you can answer directly in under 15 lines.
+  * Every spawned task MUST demand a concrete artifact (code, diff, JSON, or test file).`);
+    }
+
+    return parts.join('\n');
+  }
+
+  // Token-saving history builder: keeps full [GitHub File/Tree] ONLY in the very latest user message
+  function buildTrimmedHistoryForApi(agent) {
+    const raw = agent.history
+      .filter(m => m.role === 'user' || m.role === 'model')
+      .slice(-MAX_HISTORY_TURNS);
+
+    const lastIdx = raw.length - 1;
+    return raw.map((m, i) => {
+      if (m.role === 'user' && i < lastIdx) {
+        if (/^\[GitHub File ([^\]]+)\]:/i.test(m.text)) {
+          const header = m.text.match(/^\[GitHub File ([^\]]+)\]:/i)[1];
+          return { role: m.role, text: `[Previously read GitHub file: ${header} — content pruned to save tokens]` };
+        }
+        if (/^\[GitHub Tree for ([^\]]+)\]:/i.test(m.text)) {
+          const header = m.text.match(/^\[GitHub Tree for ([^\]]+)\]:/i)[1];
+          return { role: m.role, text: `[Previously scanned GitHub tree: ${header} — pruned]` };
+        }
+      }
+      return m;
+    });
+  }
+
+  async function streamAgentReply(agent, onChunk) {
+    const systemText = buildRosterSystemInstruction(agent);
+    const trimmedHistory = buildTrimmedHistoryForApi(agent);
+    const maxTokens = agent.isLead ? 4096 : 2048;
+
+    if (agent.provider === 'groq') {
+      if (!state.groqKey) throw new Error('Missing Groq API key. Enter your Groq key above or switch this agent to Gemini.');
+      const messages = [
+        { role: 'system', content: systemText },
+        ...trimmedHistory.map(m => ({ role: m.role === 'model' ? 'assistant' : 'user', content: m.text }))
+      ];
+      const res = await fetch(`${GROQ_BASE}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${state.groqKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model: agent.model, messages, temperature: 0.35, max_tokens: maxTokens, stream: true })
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(`Groq Error ${res.status}: ${errData.error?.message || res.statusText}`);
+      }
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '', fullText = '', confirmedModel = agent.model;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split('\n'); buffer = lines.pop() || '';
+        for (const line of lines) {
+          if (!line.startsWith('data: ')) continue;
+          const payloadStr = line.slice(6).trim();
+          if (!payloadStr || payloadStr === '[DONE]') continue;
+          try {
+            const parsed = JSON.parse(payloadStr);
+            if (parsed.model) confirmedModel = parsed.model;
+            const delta = parsed.choices?.[0]?.delta?.content || '';
+            if (delta) { fullText += delta; onChunk(delta, fullText); }
+            const usage = parsed.x_groq?.usage || parsed.usage;
+            if (usage?.total_tokens) state.totalTokens += usage.total_tokens;
+          } catch (_) {}
+        }
+      }
+      return { fullText, confirmedModel: `groq:${confirmedModel}` };
+    }
+
+    if (!state.geminiKey) throw new Error('Missing Gemini API key. Enter your Gemini key above or switch this agent to Groq.');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${agent.model}:streamGenerateContent?alt=sse&key=${encodeURIComponent(state.geminiKey)}`;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemText }] },
+        contents: trimmedHistory.map(m => ({ role: m.role, parts: [{ text: m.text }] })),
+        generationConfig: { temperature: 0.35, maxOutputTokens: maxTokens }
+      })
+    });
+    if (!res.ok) throw new Error(`Gemini Error ${res.status}: ${await res.text()}`);
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '', fullText = '';
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n'); buffer = lines.pop() || '';
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const jsonStr = line.slice(6).trim();
+        if (!jsonStr || jsonStr === '[DONE]') continue;
+        try {
+          const parsed = JSON.parse(jsonStr);
+          const chunk = parsed.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (chunk) { fullText += chunk; onChunk(chunk, fullText); }
+          if (parsed.usageMetadata?.totalTokenCount) state.totalTokens += parsed.usageMetadata.totalTokenCount;
+        } catch (_) {}
+      }
+    }
+    return { fullText, confirmedModel: `gemini:${agent.model}` };
+  }
+
+  function findAgentByQuery(nameQuery, projectId = null) {
+    const q = nameQuery.trim().toLowerCase();
+    const pool = projectId ? state.agents.filter(a => a.projectId === projectId) : state.agents;
+    return (
+      pool.find(a => a.name.toLowerCase() === q) ||
+      pool.find(a => a.name.toLowerCase().replace(/\s+/g, '') === q.replace(/\s+/g, '')) ||
+      pool.find(a => a.name.toLowerCase().includes(q)) ||
+      pool.find(a => a.role.toLowerCase().includes(q))
+    );
+  }
+
+  // ==========================================
+  // 8. 3D AMPHITHEATER STAGE & ZOOM CONTROLS
+  // ==========================================
+  const container = document.getElementById('webgl-container');
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 140);
+  camera.position.set(0, 1.05, 6.2);
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  container.appendChild(renderer.domElement);
+
+  const controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.enablePan = true;
+  controls.minDistance = 2.2;
+  controls.maxDistance = 38;
+  controls.target.set(0, 0.05, 0);
+
+  let desiredCameraPos = null;
+  let desiredControlsTarget = null;
+
+  function zoomCameraByFactor(factor) {
+    desiredCameraPos = null;
+    const offset = camera.position.clone().sub(controls.target);
+    const newLen = THREE.MathUtils.clamp(offset.length() * factor, controls.minDistance, controls.maxDistance);
+    offset.setLength(newLen);
+    camera.position.copy(controls.target).add(offset);
+    controls.update();
+  }
+
+  function frameAllVisibleAgents() {
+    const visible = getVisibleAgents();
+    const count = Math.max(1, visible.length);
+    const tierCount = Math.ceil(Math.max(0, count - 1) / 5);
+    const targetZ = Math.min(34, 6.4 + tierCount * 3.8 + Math.min(count, 5) * 0.65);
+    const targetY = 1.1 + tierCount * 0.95;
+    desiredCameraPos = new THREE.Vector3(0, targetY, targetZ);
+    desiredControlsTarget = new THREE.Vector3(0, 0.2 + tierCount * 0.25, -tierCount * 0.8);
+  }
+
+  function focusActiveAgentCamera() {
+    desiredCameraPos = new THREE.Vector3(0, 0.95, 5.8);
+    desiredControlsTarget = new THREE.Vector3(0, 0.05, 0.25);
+  }
+
+  document.getElementById('zoomInBtn').addEventListener('click', () => zoomCameraByFactor(0.78));
+  document.getElementById('zoomOutBtn').addEventListener('click', () => zoomCameraByFactor(1.28));
+  document.getElementById('fitAllBtn').addEventListener('click', frameAllVisibleAgents);
+  document.getElementById('focusActiveBtn').addEventListener('click', focusActiveAgentCamera);
+  controls.addEventListener('start', () => { desiredCameraPos = null; desiredControlsTarget = null; });
+
+  scene.add(new THREE.AmbientLight(0xdbeafe, 0.65));
+  const keyLight = new THREE.DirectionalLight(0xffffff, 2.1);
+  keyLight.position.set(3.5, 6, 5);
+  scene.add(keyLight);
+
+  const rimLight = new THREE.PointLight(0x38f2ff, 3.2, 24);
+  rimLight.position.set(0, 2.5, -2.5);
+  scene.add(rimLight);
+
+  const floorGroup = new THREE.Group();
+  floorGroup.position.y = -1.65;
+  floorGroup.add(new THREE.GridHelper(36, 54, 0x2563eb, 0x0b1528));
+  scene.add(floorGroup);
+
+  const linkGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+  const linkMat = new THREE.LineBasicMaterial({ color: 0xa855f7, transparent: true, opacity: 0.0 });
+  const linkLine = new THREE.Line(linkGeo, linkMat);
+  scene.add(linkLine);
+
+  const pulseOrb = new THREE.Mesh(
+    new THREE.SphereGeometry(0.11, 14, 14),
+    new THREE.MeshBasicMaterial({ color: 0xe879f9, transparent: true, opacity: 0.0 })
+  );
+  scene.add(pulseOrb);
+
+  function triggerRelayVisual(fromId, toId, durationMs = 2600) {
+    state.activeRelayBeam = { fromId, toId, startTime: performance.now(), expiresAt: performance.now() + durationMs };
+  }
+
+  function createCircuitOverlayTexture(glowHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.strokeStyle = glowHex; ctx.fillStyle = glowHex; ctx.shadowColor = glowHex; ctx.shadowBlur = 10;
+    ctx.lineWidth = 2.1;
+    for (let i = 0; i < 30; i++) {
+      let x = (i * 37) % 512, y = 512;
+      ctx.beginPath(); ctx.moveTo(x, y);
+      for (let seg = 0; seg < 5; seg++) {
+        y -= 42 + ((i * 19 + seg * 31) % 60); ctx.lineTo(x, y);
+        x = (x + ((i + seg) % 2 === 0 ? 1 : -1) * 24 + 512) % 512; y -= 16; ctx.lineTo(x, y);
+      }
+      ctx.stroke(); ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  function createRoleSymbolCardTexture(archetype, symbolIndex, glowHex) {
+    const canvas = document.createElement('canvas');
+    canvas.width = 256; canvas.height = 256;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = 'rgba(10, 18, 34, 0.78)';
+    ctx.beginPath(); ctx.roundRect(18, 18, 220, 220, 34); ctx.fill();
+    ctx.strokeStyle = glowHex; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.roundRect(22, 22, 212, 212, 30); ctx.stroke();
+    ctx.save(); ctx.translate(128, 128);
+    ctx.strokeStyle = '#ffffff'; ctx.fillStyle = '#ffffff'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+    if (archetype === 'coder') {
+      ctx.beginPath(); ctx.moveTo(-26, -24); ctx.lineTo(-50, 0); ctx.lineTo(-26, 24); ctx.moveTo(26, -24); ctx.lineTo(50, 0); ctx.lineTo(26, 24); ctx.stroke();
+    } else if (archetype === 'guardian') {
+      ctx.beginPath(); ctx.moveTo(0, -44); ctx.lineTo(38, -24); ctx.lineTo(32, 16); ctx.lineTo(0, 44); ctx.lineTo(-32, 16); ctx.lineTo(-38, -24); ctx.closePath(); ctx.stroke();
+    } else if (archetype === 'analyst') {
+      ctx.fillRect(-38, 4, 16, 36); ctx.fillRect(-8, -18, 16, 58); ctx.fillRect(22, -38, 16, 78);
+    } else {
+      ctx.beginPath(); ctx.arc(0, 0, 40, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+
+  function buildSculptedHeadGeometry(archetype = 'architect') {
+    const geo = new THREE.SphereGeometry(0.42, 40, 40);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    const wScale = archetype === 'guardian' ? 0.94 : archetype === 'creative' ? 0.82 : 0.86;
+    const hScale = archetype === 'creative' ? 1.32 : archetype === 'guardian' ? 1.20 : 1.26;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      v.y *= hScale; v.x *= wScale; v.z *= 0.94;
+      if (v.y < 0) {
+        const jawT = Math.min(1, Math.abs(v.y) / 0.53);
+        v.x *= (1.0 - jawT * 0.34); v.z *= (1.0 - jawT * (v.z > 0 ? 0.14 : 0.42));
+      }
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  function buildSculptedChestArmorGeometry(archetype = 'architect') {
+    const topR = archetype === 'guardian' ? 0.70 : archetype === 'creative' ? 0.56 : 0.62;
+    const geo = new THREE.CylinderGeometry(topR, 0.44, 0.92, 40, 20, false);
+    const pos = geo.attributes.position;
+    const v = new THREE.Vector3();
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i);
+      v.z *= 0.64;
+      const normY = (v.y + 0.46) / 0.92;
+      v.x *= 0.85 + Math.sin(normY * Math.PI * 0.72) * 0.38;
+      pos.setXYZ(i, v.x, v.y, v.z);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+
+  const headGeoCache = new Map();
+  const chestGeoCache = new Map();
+  const agentRigs = new Map();
+  const stageGroup = new THREE.Group();
+  scene.add(stageGroup);
+
+  function createAgentRig(agent) {
+    const archetype = agent.archetype || 'architect';
+    const group = new THREE.Group();
+    group.userData = { agentId: agent.id };
+
+    const pColor = new THREE.Color(agent.primaryColor || '#56b4f9');
+    const sColor = new THREE.Color(agent.secondaryColor || '#38f2ff');
+    const circuitTex = createCircuitOverlayTexture(agent.secondaryColor || '#38f2ff');
+
+    const armorMat = new THREE.MeshPhysicalMaterial({ color: pColor, metalness: 0.28, roughness: 0.18, clearcoat: 1.0, clearcoatRoughness: 0.12 });
+    const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.82, roughness: 0.28 });
+    const circuitMat = new THREE.MeshBasicMaterial({ map: circuitTex, transparent: true, opacity: agent.sleeping ? 0.15 : 0.78, blending: THREE.AdditiveBlending, depthWrite: false });
+    const eyeGlowMat = new THREE.MeshBasicMaterial({ color: sColor });
+    const visorGlassMat = new THREE.MeshPhysicalMaterial({ color: sColor, transparent: true, opacity: 0.34, roughness: 0.1 });
+
+    const headPivot = new THREE.Group();
+    headPivot.position.set(0, 0.78, 0.04);
+    headPivot.userData = { agentId: agent.id };
+
+    if (!headGeoCache.has(archetype)) headGeoCache.set(archetype, buildSculptedHeadGeometry(archetype));
+    const headGeo = headGeoCache.get(archetype);
+    const headMesh = new THREE.Mesh(headGeo, armorMat);
+    headMesh.userData = { agentId: agent.id };
+    headPivot.add(headMesh);
+
+    const headCircuit = new THREE.Mesh(headGeo, circuitMat);
+    headCircuit.scale.setScalar(1.006);
+    headPivot.add(headCircuit);
+
+    const eyeGeo = new THREE.SphereGeometry(0.046, 14, 14);
+    eyeGeo.scale(1.45, 0.55, 0.65);
+    const leftEye = new THREE.Mesh(eyeGeo, eyeGlowMat); leftEye.position.set(-0.125, 0.03, 0.355);
+    const rightEye = new THREE.Mesh(eyeGeo, eyeGlowMat); rightEye.position.set(0.125, 0.03, 0.355);
+    headPivot.add(leftEye, rightEye);
+
+    let headAccessory = null;
+    if (archetype === 'coder') {
+      const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.11, 28, 1, true, -0.68, 1.36), visorGlassMat);
+      visor.position.set(0, 0.03, 0.03); headPivot.add(visor);
+    } else if (archetype === 'analyst') {
+      const gyroRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.012, 10, 40), eyeGlowMat);
+      gyroRing.position.set(0, 0.16, 0); gyroRing.rotation.x = Math.PI * 0.42;
+      headAccessory = gyroRing; headPivot.add(gyroRing);
+    } else if (archetype === 'creative') {
+      const crest = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.26, 0.56), armorMat);
+      crest.position.set(0, 0.50, -0.04); headPivot.add(crest);
+    } else if (archetype === 'guardian') {
+      const brow = new THREE.Mesh(new THREE.CylinderGeometry(0.39, 0.38, 0.08, 6, 1, true, -0.85, 1.7), darkFrameMat);
+      brow.position.set(0, 0.095, 0.04); headPivot.add(brow);
+    } else {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.015, 10, 40), eyeGlowMat);
+      halo.rotation.x = Math.PI / 2; halo.position.set(0, 0.62, -0.02);
+      headAccessory = halo; headPivot.add(halo);
+    }
+
+    const mouthGeo = new THREE.CapsuleGeometry(0.012, 0.095, 6, 10);
+    mouthGeo.rotateZ(Math.PI / 2);
+    const mouthMesh = new THREE.Mesh(mouthGeo, eyeGlowMat);
+    mouthMesh.position.set(0, -0.245, 0.355);
+    headPivot.add(mouthMesh);
+    group.add(headPivot);
+
+    const neckCore = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.16, 0.34, 16), darkFrameMat);
+    neckCore.position.set(0, 0.18, -0.02);
+    group.add(neckCore);
+
+    const torsoGroup = new THREE.Group();
+    torsoGroup.position.set(0, -0.45, 0);
+    torsoGroup.userData = { agentId: agent.id };
+
+    if (!chestGeoCache.has(archetype)) chestGeoCache.set(archetype, buildSculptedChestArmorGeometry(archetype));
+    const chestGeo = chestGeoCache.get(archetype);
+    const chestMesh = new THREE.Mesh(chestGeo, armorMat);
+    chestMesh.userData = { agentId: agent.id };
+    torsoGroup.add(chestMesh);
+
+    const chestCircuit = new THREE.Mesh(chestGeo, circuitMat);
+    chestCircuit.scale.setScalar(1.008);
+    torsoGroup.add(chestCircuit);
+
+    const coreRing = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.015, 10, 28), eyeGlowMat);
+    coreRing.position.set(0, 0.06, 0.39);
+    torsoGroup.add(coreRing);
+
+    for (const side of [-1, 1]) {
+      const pauldron = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.62), armorMat);
+      pauldron.position.set(side * 0.75, 0.28, -0.02); pauldron.rotation.z = -side * 0.45;
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.095, 0.36, 14), armorMat);
+      arm.position.set(side * 0.80, -0.10, 0.01); arm.rotation.z = side * 0.08;
+      torsoGroup.add(pauldron, arm);
+    }
+    group.add(torsoGroup);
+
+    const cards = [];
+    const cardSlots = [
+      { x: -1.18, y: 0.72, z: 0.12 }, { x: 1.18, y: 0.72, z: 0.12 },
+      { x: -1.24, y: -0.22, z: 0.18 }, { x: 1.24, y: -0.22, z: 0.18 }
+    ];
+    const traceMat = new THREE.LineBasicMaterial({ color: sColor, transparent: true, opacity: 0.65 });
+    for (let i = 0; i < 4; i++) {
+      const slot = cardSlots[i];
+      const cardMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.45, 0.45),
+        new THREE.MeshBasicMaterial({ map: createRoleSymbolCardTexture(archetype, i, agent.secondaryColor || '#38f2ff'), transparent: true, side: THREE.DoubleSide, depthWrite: false })
+      );
+      cardMesh.position.set(slot.x, slot.y, slot.z);
+      cardMesh.userData = { agentId: agent.id, baseX: slot.x, baseY: slot.y, baseZ: slot.z, phase: i * 1.15 };
+      const sideSign = slot.x < 0 ? -1 : 1;
+      const startPt = new THREE.Vector3(sideSign * 0.55, -0.35, 0.05);
+      const elbowPt = new THREE.Vector3(slot.x * 0.76, slot.y, slot.z * 0.5);
+      const endPt = new THREE.Vector3(slot.x - sideSign * 0.22, slot.y, slot.z);
+      const traceLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([startPt, elbowPt, endPt]), traceMat);
+      group.add(cardMesh, traceLine);
+      cards.push({ mesh: cardMesh, line: traceLine, elbowPt, startPt, sideSign });
+    }
+
+    const pedestalGeo = new THREE.RingGeometry(0.95, 1.08, 40);
+    pedestalGeo.rotateX(-Math.PI / 2);
+    const pedestalMesh = new THREE.Mesh(pedestalGeo, new THREE.MeshBasicMaterial({
+      color: agent.provider === 'groq' ? 0xf97316 : sColor,
+      side: THREE.DoubleSide, transparent: true, opacity: 0.42
+    }));
+    pedestalMesh.position.y = -1.58;
+    group.add(pedestalMesh);
+
+    group.scale.setScalar(0.01);
+    stageGroup.add(group);
+
+    return {
+      group, archetype, headPivot, headAccessory, torsoGroup, leftEye, rightEye, mouthMesh,
+      coreRing, circuitMat, eyeGlowMat, traceMat, pedestal: pedestalMesh, cards,
+      secondaryColor: sColor, sleepLerp: agent.sleeping ? 1.0 : 0.0
+    };
+  }
+
+  function syncStageRigs() {
+    const visibleAgents = getVisibleAgents();
+    const visibleIds = new Set(visibleAgents.map(a => a.id));
+
+    for (const [id, rig] of agentRigs.entries()) {
+      rig.group.visible = visibleIds.has(id);
+    }
+
+    const total = visibleAgents.length;
+    const others = visibleAgents.filter(a => a.id !== state.activeAgentId);
+
+    visibleAgents.forEach((agent) => {
+      let rig = agentRigs.get(agent.id);
+      if (!rig) { rig = createAgentRig(agent); agentRigs.set(agent.id, rig); }
+      rig.group.visible = true;
+      rig.pedestal.material.color.set(agent.provider === 'groq' ? '#f97316' : agent.secondaryColor);
+
+      const isSelected = agent.id === state.activeAgentId;
+      if (total === 1 || isSelected) {
+        rig.targetPos = new THREE.Vector3(0, 0.05, total === 1 ? 0.25 : 1.35);
+        rig.targetScale = 1.12;
+      } else {
+        const oIdx = others.findIndex(a => a.id === agent.id);
+        const perTier = 5;
+        const tier = Math.floor(oIdx / perTier);
+        const posInTier = oIdx % perTier;
+        const countInThisTier = Math.min(perTier, others.length - tier * perTier);
+
+        const radius = 3.1 + tier * 2.15;
+        const span = Math.min(Math.PI * 0.88, countInThisTier * 0.56);
+        const angle = countInThisTier === 1 ? 0 : -span / 2 + (posInTier / (countInThisTier - 1)) * span;
+
+        rig.targetPos = new THREE.Vector3(
+          Math.sin(angle) * radius,
+          0.14 + tier * 0.55,
+          -Math.cos(angle) * (1.55 + tier * 1.45) - 0.55
+        );
+        rig.targetScale = Math.max(0.56, 0.74 - tier * 0.06);
+      }
+    });
+  }
+
+  const raycaster = new THREE.Raycaster();
+  const pointer = new THREE.Vector2();
+  let pointerDownPos = { x: 0, y: 0 };
+  renderer.domElement.addEventListener('pointerdown', (e) => { pointerDownPos = { x: e.clientX, y: e.clientY }; });
+  renderer.domElement.addEventListener('pointerup', (e) => {
+    if (Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) > 6) return;
+    const rect = renderer.domElement.getBoundingClientRect();
+    pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+    pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    raycaster.setFromCamera(pointer, camera);
+    for (const hit of raycaster.intersectObjects(stageGroup.children, true)) {
+      let obj = hit.object;
+      while (obj && !obj.userData?.agentId) obj = obj.parent;
+      if (obj?.userData?.agentId && obj.visible) {
+        const target = state.agents.find(a => a.id === obj.userData.agentId);
+        if (target?.sleeping) wakeAgent(target);
+        switchAgent(obj.userData.agentId);
+        break;
+      }
+    }
+  });
+
+  const clock = new THREE.Clock();
+  const dimSleepColor = new THREE.Color('#334155');
+  const whiteFlash = new THREE.Color('#ffffff');
+
+  function animate() {
+    requestAnimationFrame(animate);
+    const t = clock.getElapsedTime();
+
+    if (desiredCameraPos) {
+      camera.position.lerp(desiredCameraPos, 0.08);
+      if (desiredControlsTarget) controls.target.lerp(desiredControlsTarget, 0.08);
+      if (camera.position.distanceTo(desiredCameraPos) < 0.05) { desiredCameraPos = null; desiredControlsTarget = null; }
+    }
+
+    state.agents.forEach((agent, idx) => {
+      const rig = agentRigs.get(agent.id);
+      if (!rig || !rig.group.visible) return;
+      const isThinking = agent.status === 'THINKING';
+      const isSpeaking = agent.status === 'SPEAKING';
+      rig.sleepLerp += ((agent.sleeping ? 1.0 : 0.0) - rig.sleepLerp) * 0.08;
+
+      if (rig.targetPos) {
+        const hover = agent.sleeping ? 0 : Math.sin(t * 1.8 + idx) * 0.045;
+        rig.group.position.x += (rig.targetPos.x - rig.group.position.x) * 0.08;
+        rig.group.position.z += (rig.targetPos.z - rig.group.position.z) * 0.08;
+        rig.group.position.y += ((rig.targetPos.y + hover - rig.sleepLerp * 0.32) - rig.group.position.y) * 0.08;
+      }
+      if (rig.targetScale) rig.group.scale.setScalar(rig.group.scale.x + (rig.targetScale - rig.group.scale.x) * 0.1);
+
+      let localSpeech = isSpeaking ? (0.45 + 0.35 * Math.abs(Math.sin(t * 11))) : isThinking ? (0.35 + 0.25 * Math.sin(t * 12)) : 0;
+      if (rig.headAccessory && !agent.sleeping) rig.headAccessory.rotation.z += 0.012;
+
+      const glow = rig.secondaryColor.clone().lerp(dimSleepColor, rig.sleepLerp);
+      if (isThinking || isSpeaking) glow.lerp(whiteFlash, 0.3);
+      rig.eyeGlowMat.color.copy(glow);
+      rig.mouthMesh.scale.set(1.0 + localSpeech * 0.15, isSpeaking ? (1.0 + localSpeech * 2.6) : 1.0, 1.0);
+      rig.coreRing.rotation.z += agent.sleeping ? 0.002 : 0.015;
+
+      rig.cards.forEach((c) => {
+        const floatY = c.mesh.userData.baseY + Math.sin(t * 2.1 + c.mesh.userData.phase) * 0.065 * (1 - rig.sleepLerp);
+        c.mesh.position.y = floatY;
+        c.line.geometry.setFromPoints([c.startPt, c.elbowPt, new THREE.Vector3(c.mesh.userData.baseX - c.sideSign * 0.22, floatY, c.mesh.userData.baseZ)]);
+      });
+    });
+
+    if (state.activeRelayBeam && performance.now() < state.activeRelayBeam.expiresAt) {
+      const f = agentRigs.get(state.activeRelayBeam.fromId);
+      const to = agentRigs.get(state.activeRelayBeam.toId);
+      if (f && to && f.group.visible && to.group.visible) {
+        const p1 = f.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
+        const p2 = to.group.position.clone().add(new THREE.Vector3(0, 0.2, 0.3));
+        linkGeo.setFromPoints([p1, p2]);
+        linkMat.opacity = 0.9;
+        pulseOrb.position.lerpVectors(p1, p2, ((performance.now() - state.activeRelayBeam.startTime) % 700) / 700);
+        pulseOrb.material.opacity = 1.0;
+      }
+    } else {
+      state.activeRelayBeam = null;
+      linkMat.opacity = 0;
+      pulseOrb.material.opacity = 0;
+    }
+
+    controls.update();
+    renderer.render(scene, camera);
+  }
+  animate();
+
+  window.addEventListener('resize', () => {
+    if (!container.clientWidth || !container.clientHeight) return;
+    camera.aspect = container.clientWidth / container.clientHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(container.clientWidth, container.clientHeight);
+  });
+
+  // ==========================================
+  // 9. UI RENDERING, PERMISSION GATES & ORCHESTRATION
+  // ==========================================
+  const tabsBar = document.getElementById('tabsBar');
+  const rosterStrip = document.getElementById('rosterStrip');
+  const messagesContainer = document.getElementById('messagesContainer');
+  const hudName = document.getElementById('hudName');
+  const hudProviderBadge = document.getElementById('hudProviderBadge');
+  const hudRole = document.getElementById('hudRole');
+  const hudStatus = document.getElementById('hudStatus');
+  const ctxCount = document.getElementById('ctxCount');
+  const tokenCounter = document.getElementById('tokenCounter');
+  const agentCountBadge = document.getElementById('agentCountBadge');
+  const cleanPerTaskBtn = document.getElementById('cleanPerTaskBtn');
+  const sleepToggleBtn = document.getElementById('sleepToggleBtn');
+  const quickSpawnDrawer = document.getElementById('quickSpawnForm');
+  const quickRoleInput = document.getElementById('quickRoleInput');
+  const sessionArtifactBlobs = new Map();
+
+  function getActiveAgent() {
+    const visible = getVisibleAgents();
+    return visible.find(a => a.id === state.activeAgentId) || visible[0] || state.agents[0];
+  }
+
+  function updateHudEngineBadge(agent) {
+    hudProviderBadge.textContent = `${agent.provider.toUpperCase()}: ${agent.model}`;
+    hudProviderBadge.className = `provider-pill ${agent.provider}`;
+  }
+
+  function syncCleanToggleBtn(agent) {
+    if (!agent) return;
+    const on = Boolean(agent.cleanPerTask);
+    cleanPerTaskBtn.textContent = on ? '🧹 Clean/Task: ON' : '🧹 Clean/Task: OFF';
+    cleanPerTaskBtn.classList.toggle('active-toggle', on);
+  }
+
+  cleanPerTaskBtn.addEventListener('click', () => {
+    const a = getActiveAgent();
+    if (!a) return;
+    a.cleanPerTask = !a.cleanPerTask;
+    syncCleanToggleBtn(a);
+    persistAgents();
+    addSystemNote(`${a.name} Clean/Task mode is now ${a.cleanPerTask ? 'ON (history resets before each new task)' : 'OFF'}.`);
+  });
+
+  function setAgentStatus(agent, status) {
+    agent.status = status;
+    if (agent.id === state.activeAgentId) {
+      hudStatus.textContent = status;
+      hudStatus.className = 'status-pill' +
+        (status === 'THINKING' ? ' thinking' : status === 'SPEAKING' ? ' speaking' : status === 'SLEEPING' ? ' sleeping' : '');
+      sleepToggleBtn.textContent = agent.sleeping ? '☀️ Wake' : '💤 Sleep';
+    }
+    renderRoster();
+  }
+
+  function wakeAgent(agent) {
+    if (!agent.sleeping) return;
+    agent.sleeping = false;
+    setAgentStatus(agent, 'IDLE');
+    persistAgents(); renderTabs(); renderRoster();
+  }
+
+  function toggleAgentSleep(agent) {
+    if (agent.sleeping) wakeAgent(agent);
+    else {
+      if (agent.id === state.activeAgentId) stopSpeaking();
+      agent.sleeping = true;
+      setAgentStatus(agent, 'SLEEPING');
+      persistAgents(); renderTabs(); renderRoster();
+    }
+  }
+
+  function renderRoster() {
+    rosterStrip.innerHTML = '';
+    const visible = getVisibleAgents();
+    agentCountBadge.textContent = visible.length;
+
+    visible.forEach(agent => {
+      const proj = state.projects.find(p => p.id === agent.projectId);
+      const card = document.createElement('div');
+      card.className = `agent-card ${agent.id === state.activeAgentId ? 'selected' : ''} ${agent.sleeping ? 'asleep' : ''}`;
+      card.innerHTML = `
+        <div class="card-top">
+          <div class="card-title">
+            <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
+            <span>${agent.name}</span>
+          </div>
+          <span class="provider-pill ${agent.provider}">${agent.provider}</span>
+        </div>
+        <div class="card-role">${agent.role}${agent.cleanPerTask ? ' • 🧹' : ''}</div>
+        <div class="card-model-tag">${state.activeProjectId === 'ALL' && proj ? `[${proj.name}] ` : ''}${agent.model}</div>
+        <div class="card-actions">
+          <button type="button" class="sleep-btn">${agent.sleeping ? '☀️ Wake' : '💤 Sleep'}</button>
+          ${state.agents.length > 1 ? `<button type="button" class="danger del-btn">🗑</button>` : ''}
+        </div>
+      `;
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('.sleep-btn')) { e.stopPropagation(); toggleAgentSleep(agent); }
+        else if (e.target.closest('.del-btn')) { e.stopPropagation(); removeAgent(agent.id); }
+        else switchAgent(agent.id);
+      });
+      rosterStrip.appendChild(card);
+    });
+  }
+
+  function renderTabs() {
+    tabsBar.innerHTML = '';
+    const visible = getVisibleAgents();
+
+    visible.forEach(agent => {
+      const tab = document.createElement('div');
+      tab.className = `tab ${agent.id === state.activeAgentId ? 'active' : ''} ${agent.sleeping ? 'asleep' : ''}`;
+      tab.innerHTML = `
+        <span class="tab-dot" style="background:${agent.sleeping ? '#64748b' : agent.primaryColor}"></span>
+        <span>${agent.name}</span>
+        ${state.agents.length > 1 ? `<span class="tab-close" data-id="${agent.id}">×</span>` : ''}
+      `;
+      tab.addEventListener('click', (e) => {
+        if (e.target.classList.contains('tab-close')) removeAgent(e.target.dataset.id);
+        else switchAgent(agent.id);
+      });
+      tabsBar.appendChild(tab);
+    });
+
+    const addTabBtn = document.createElement('button');
+    addTabBtn.type = 'button';
+    addTabBtn.className = 'tab-add-btn';
+    addTabBtn.textContent = '+ New Agent';
+    addTabBtn.addEventListener('click', () => {
+      quickSpawnDrawer.classList.toggle('open');
+      if (quickSpawnDrawer.classList.contains('open')) quickRoleInput.focus();
+    });
+    tabsBar.appendChild(addTabBtn);
+  }
+
+  function renderMessages() {
+    const agent = getActiveAgent();
+    messagesContainer.innerHTML = '';
+    if (!agent) return;
+
+    agent.history.forEach((m) => {
+      if (m.role === 'gate' && m.gateData) {
+        const g = m.gateData;
+        const box = document.createElement('div');
+        box.className = `permission-gate ${g.status === 'APPROVED' ? 'approved' : g.status === 'REJECTED' ? 'rejected' : ''}`;
+
+        const title = g.kind === 'COMMIT'
+          ? `🔐 PERMISSION REQUIRED: Upload/Commit to GitHub (${g.repo} @ ${g.branch} → ${g.path})`
+          : `🔐 PERMISSION REQUIRED: Run GitHub Actions Workflow (${g.repo} @ ${g.branch} → ${g.workflow})`;
+
+        const header = document.createElement('div');
+        header.className = 'gate-header';
+        header.innerHTML = `<span>${title}</span><span>${g.status}</span>`;
+        box.appendChild(header);
+
+        if (g.kind === 'COMMIT') {
+          const meta = document.createElement('div');
+          meta.style.fontSize = '0.73rem';
+          meta.style.color = '#cbd5e1';
+          meta.textContent = `Commit Message: "${g.message}"`;
+          box.appendChild(meta);
+
+          const pre = document.createElement('div');
+          pre.className = 'gate-code-preview';
+          pre.textContent = g.content.slice(0, 2500) + (g.content.length > 2500 ? '\n... [truncated preview]' : '');
+          box.appendChild(pre);
+        }
+
+        if (g.resultNote) {
+          const resDiv = document.createElement('div');
+          resDiv.style.fontSize = '0.76rem';
+          resDiv.style.fontWeight = '600';
+          resDiv.textContent = g.resultNote;
+          box.appendChild(resDiv);
+        }
+
+        if (g.status === 'PENDING') {
+          const actions = document.createElement('div');
+          actions.className = 'gate-actions';
+
+          const approveBtn = document.createElement('button');
+          approveBtn.type = 'button';
+          approveBtn.className = 'btn-approve';
+          approveBtn.textContent = g.kind === 'COMMIT' ? '✅ Permit & Push to GitHub' : '✅ Permit & Run Test Workflow';
+          approveBtn.addEventListener('click', async () => {
+            approveBtn.disabled = true; rejectBtn.disabled = true;
+            approveBtn.textContent = 'Executing...';
+            try {
+              if (g.kind === 'COMMIT') {
+                const sha = await githubCommitFile(g.repo, g.branch, g.path, g.message, g.content);
+                g.status = 'APPROVED';
+                g.resultNote = `✅ Committed to ${g.repo}/${g.path} on ${g.branch} (SHA: ${sha}).`;
+              } else {
+                const outcome = await githubTriggerAndCheckWorkflow(g.repo, g.workflow, g.branch);
+                g.status = 'APPROVED';
+                g.resultNote = `✅ ${outcome}`;
+              }
+              persistAgents(); renderMessages();
+              agent.history.push({ role: 'user', text: `[GitHub Action Approved & Executed]: ${g.resultNote}` });
+              await runAgentTurn(agent, 0);
+            } catch (err) {
+              g.resultNote = `⚠️ Execution Error: ${err.message}`;
+              approveBtn.disabled = false; rejectBtn.disabled = false;
+              approveBtn.textContent = 'Retry';
+              renderMessages();
+            }
+          });
+
+          const rejectBtn = document.createElement('button');
+          rejectBtn.type = 'button';
+          rejectBtn.className = 'btn-reject';
+          rejectBtn.textContent = '❌ Deny';
+          rejectBtn.addEventListener('click', async () => {
+            g.status = 'REJECTED';
+            g.resultNote = '❌ Denied by user.';
+            persistAgents(); renderMessages();
+            agent.history.push({ role: 'user', text: `[GitHub Action Denied by User]: Do not push or trigger that workflow.` });
+            await runAgentTurn(agent, 0);
+          });
+
+          actions.appendChild(approveBtn); actions.appendChild(rejectBtn);
+          box.appendChild(actions);
+        }
+
+        messagesContainer.appendChild(box);
+        return;
+      }
+
+      const div = document.createElement('div');
+      const cssRole = m.role === 'user' ? (m.isTask ? 'task' : 'user') : m.role === 'relay' ? 'relay' : m.role === 'system' ? 'system' : 'agent';
+      div.className = `msg ${cssRole}`;
+
+      const textSpan = document.createElement('div');
+      textSpan.textContent = m.text;
+      div.appendChild(textSpan);
+
+      if (Array.isArray(m.artifacts) && m.artifacts.length > 0) {
+        const artBar = document.createElement('div');
+        artBar.className = 'artifact-bar';
+        m.artifacts.forEach(art => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'artifact-btn';
+          btn.textContent = art.type === 'ERROR' ? `⚠️ ${art.name}: ${art.error}` : `⬇ ${art.name} (${art.savedInSandbox ? 'Folder ✓' : 'Download'})`;
+          btn.addEventListener('click', () => {
+            const blob = sessionArtifactBlobs.get(art.blobKey);
+            if (blob) triggerBlobDownload(blob, art.downloadName || art.name);
+          });
+          artBar.appendChild(btn);
+        });
+        div.appendChild(artBar);
+      }
+
+      if (m.role === 'model' && m.text) {
+        const footer = document.createElement('div');
+        footer.className = 'msg-meta-footer';
+        const replayBtn = document.createElement('button');
+        replayBtn.type = 'button';
+        replayBtn.className = 'speak-replay-btn';
+        replayBtn.textContent = '▶ Speak';
+        replayBtn.addEventListener('click', () => {
+          if (agent.sleeping) wakeAgent(agent);
+          speakText(m.text, agent, true);
+        });
+        footer.appendChild(replayBtn);
+
+        if (m.confirmedModel) {
+          const modelSpan = document.createElement('span');
+          modelSpan.textContent = `✓ ${m.confirmedModel}`;
+          footer.appendChild(modelSpan);
+        }
+        div.appendChild(footer);
+      }
+      messagesContainer.appendChild(div);
+    });
+    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    updateTelemetry();
+  }
+
+  function addSystemNote(text) {
+    const agent = getActiveAgent();
+    if (!agent) return;
+    agent.history.push({ role: 'system', text });
+    persistAgents(); renderMessages();
+  }
+
+  function updateTelemetry() {
+    const agent = getActiveAgent();
+    if (!agent) return;
+    const activeTurns = Math.min(agent.history.filter(m => m.role === 'user' || m.role === 'model').length, MAX_HISTORY_TURNS);
+    ctxCount.textContent = `${activeTurns}/${MAX_HISTORY_TURNS}`;
+    tokenCounter.textContent = state.totalTokens.toLocaleString();
+  }
+
+  function switchAgent(id) {
+    stopSpeaking();
+    const target = state.agents.find(a => a.id === id) || state.agents[0];
+    state.activeAgentId = target.id;
+    if (state.activeProjectId !== 'ALL' && target.projectId !== state.activeProjectId) {
+      state.activeProjectId = target.projectId;
+    }
+    rimLight.color.set(target.secondaryColor || '#38f2ff');
+    document.documentElement.style.setProperty('--accent', target.primaryColor);
+    hudName.textContent = target.name;
+    hudRole.textContent = `${target.role} • ${target.specialty}`;
+    updateHudEngineBadge(target);
+    syncCleanToggleBtn(target);
+    renderProjectSelectors();
+    rebuildEngineDropdowns();
+    syncVoiceControlsUI(target);
+    setAgentStatus(target, target.sleeping ? 'SLEEPING' : 'IDLE');
+    renderTabs(); renderRoster(); renderMessages(); syncStageRigs(); persistAgents();
+  }
+
+  function removeAgent(id) {
+    if (state.agents.length <= 1) return;
+    state.agents = state.agents.filter(a => a.id !== id);
+    const visible = getVisibleAgents();
+    if (visible.length === 0) state.activeProjectId = state.agents[0].projectId;
+    if (state.activeAgentId === id) switchAgent((getVisibleAgents()[0] || state.agents[0]).id);
+    else { renderProjectSelectors(); renderTabs(); renderRoster(); syncStageRigs(); persistAgents(); }
+  }
+
+  sleepToggleBtn.addEventListener('click', () => toggleAgentSleep(getActiveAgent()));
+
+  document.getElementById('spawnForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const roleInput = document.getElementById('newRoleInput');
+    const spawnBtn = document.getElementById('spawnBtn');
+    const roleText = roleInput.value.trim();
+    if (!roleText) return;
+    spawnBtn.disabled = true;
+    try {
+      roleInput.value = '';
+      await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: spawnEngineSelect.value });
+    } finally { spawnBtn.disabled = false; }
+  });
+
+  document.getElementById('closeQuickSpawnBtn').addEventListener('click', () => quickSpawnDrawer.classList.remove('open'));
+  quickSpawnDrawer.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const roleText = quickRoleInput.value.trim();
+    if (!roleText) return;
+    quickRoleInput.value = '';
+    quickSpawnDrawer.classList.remove('open');
+    await createAndRegisterAgent(roleText, { autoSwitch: true, speakGreeting: true, engineOverride: quickEngineSelect.value });
+  });
+
+  async function runAgentTurn(agent, hopCount = 0) {
+    if (agent.sleeping) wakeAgent(agent);
+    const caps = Array.isArray(agent.capabilities) ? agent.capabilities : inferCapabilities(agent.role, agent.isLead);
+
+    const replyObj = { role: 'model', text: '' };
+    agent.history.push(replyObj);
+    if (agent.id === state.activeAgentId) renderMessages();
+
+    const getBubble = () => {
+      if (agent.id !== state.activeAgentId) return null;
+      const nodes = messagesContainer.querySelectorAll('.msg.agent');
+      return nodes[nodes.length - 1]?.firstChild || null;
+    };
+
+    setAgentStatus(agent, 'THINKING');
+    try {
+      const { fullText: fullResponse, confirmedModel } = await streamAgentReply(agent, (chunk) => {
+        replyObj.text += chunk;
+        const bubble = getBubble();
+        if (bubble) { bubble.textContent = replyObj.text; messagesContainer.scrollTop = messagesContainer.scrollHeight; }
+      });
+      replyObj.confirmedModel = confirmedModel;
+
+      // 1. Read-Only GitHub Tree Inspection
+      const ghTreeMatch = fullResponse.match(/\[\[GH_TREE:\s*([^|\]]+?)(?:\s*\|\s([^\]]+?))?\s*\]\]/i);
+      if (ghTreeMatch && caps.includes('gh_read') && hopCount < MAX_DELEGATION_HOPS) {
+        const repo = ghTreeMatch[1].trim();
+        const branch = (ghTreeMatch[2] || 'main').trim();
+        replyObj.text = fullResponse.replace(ghTreeMatch[0], '').trim() || `Scanning ${repo}@${branch}...`;
+        agent.history.push({ role: 'relay', text: `🔍 Inspecting GitHub tree: ${repo} (${branch})` });
+        if (agent.id === state.activeAgentId) renderMessages();
+        try {
+          const treeText = await githubFetchTree(repo, branch);
+          agent.history.push({ role: 'user', text: `[GitHub Tree for ${repo}@${branch}]:\n${treeText}` });
+        } catch (err) {
+          agent.history.push({ role: 'user', text: `[GitHub Tree Error]: ${err.message}` });
+        }
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
+      // 2. Read-Only GitHub File Read
+      const ghReadMatch = fullResponse.match(/\[\[GH_READ:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
+      if (ghReadMatch && caps.includes('gh_read') && hopCount < MAX_DELEGATION_HOPS) {
+        const repo = ghReadMatch[1].trim();
+        const filePath = ghReadMatch[2].trim();
+        const branch = (ghReadMatch[3] || 'main').trim();
+        replyObj.text = fullResponse.replace(ghReadMatch[0], '').trim() || `Reading ${repo}/${filePath}...`;
+        agent.history.push({ role: 'relay', text: `📖 Reading GitHub file: ${repo}/${filePath} (${branch})` });
+        if (agent.id === state.activeAgentId) renderMessages();
+        try {
+          const fileContent = await githubReadFile(repo, filePath, branch);
+          agent.history.push({ role: 'user', text: `[GitHub File ${repo}/${filePath}@${branch}]:\n${fileContent.slice(0, 14000)}` });
+        } catch (err) {
+          agent.history.push({ role: 'user', text: `[GitHub Read Error]: ${err.message}` });
+        }
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
+      // 3. Permission-Gated GitHub Commit (blocked if agent lacks gh_commit)
+      const ghCommitRegex = /\[\[GH_COMMIT:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]([\s\S]*?)\[\[\/GH_COMMIT\]\]/gi;
+      const commitMatches = [...fullResponse.matchAll(ghCommitRegex)];
+      if (commitMatches.length > 0 && caps.includes('gh_commit')) {
+        let cleaned = fullResponse;
+        for (const cm of commitMatches) {
+          cleaned = cleaned.replace(cm[0], '').trim();
+          agent.history.push({
+            role: 'gate',
+            gateData: {
+              kind: 'COMMIT', status: 'PENDING',
+              repo: cm[1].trim(), branch: cm[2].trim(), path: cm[3].trim(),
+              message: cm[4].trim(), content: cm[5].replace(/^\r?\n/, '')
+            }
+          });
+        }
+        replyObj.text = cleaned || 'Prepared GitHub commit awaiting your explicit approval below.';
+        setAgentStatus(agent, 'IDLE'); persistAgents();
+        if (agent.id === state.activeAgentId) renderMessages();
+        return replyObj.text;
+      }
+
+      // 4. Permission-Gated GitHub Actions Test Run
+      const ghTestMatch = fullResponse.match(/\[\[GH_TEST:\s*([^|\]]+?)\s*\|\s*([^|\]]+?)(?:\s*\|\s*([^\]]+?))?\s*\]\]/i);
+      if (ghTestMatch && caps.includes('gh_test')) {
+        replyObj.text = fullResponse.replace(ghTestMatch[0], '').trim() || 'Prepared GitHub Actions test run awaiting your explicit approval below.';
+        agent.history.push({
+          role: 'gate',
+          gateData: {
+            kind: 'TEST', status: 'PENDING',
+            repo: ghTestMatch[1].trim(), workflow: ghTestMatch[2].trim(), branch: (ghTestMatch[3] || 'main').trim()
+          }
+        });
+        setAgentStatus(agent, 'IDLE'); persistAgents();
+        if (agent.id === state.activeAgentId) renderMessages();
+        return replyObj.text;
+      }
+
+      // 5. Lead-Controlled Sub-Agent Spawning with Anti-Junk Guardrail
+      const spawnRegex = /\[\[SPAWN:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
+      const spawnMatch = fullResponse.match(spawnRegex);
+      if (spawnMatch && agent.isLead && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
+        const newRole = spawnMatch[1].trim();
+        const parts = spawnMatch[2].split('|').map(s => s.trim());
+        let engineOverride = 'auto', rationale = '', subTask = parts[0];
+        if (parts.length >= 3 && /^(gemini|groq|auto)/i.test(parts[0])) {
+          engineOverride = parts[0].toLowerCase(); rationale = parts[1]; subTask = parts.slice(2).join(' | ');
+        } else if (parts.length === 2 && /^(gemini|groq|auto)/i.test(parts[0])) {
+          engineOverride = parts[0].toLowerCase(); subTask = parts[1];
+        }
+
+        const isVagueRole = /^(assistant|helper|advisor|generalist?|expert|researcher|reviewer|strategist)$/i.test(newRole);
+        if (isVagueRole || subTask.length < 20) {
+          replyObj.text = fullResponse.replace(spawnRegex, '').trim();
+          agent.history.push({ role: 'system', text: `Blocked vague SPAWN ("${newRole}"). Handled without spawning.` });
+          setAgentStatus(agent, 'IDLE'); persistAgents();
+          if (agent.id === state.activeAgentId) renderMessages();
+          return replyObj.text;
+        }
+
+        replyObj.text = fullResponse.replace(spawnRegex, '').trim() || `Raising specialist (${newRole})...`;
+        agent.history.push({ role: 'relay', text: `✨ Lead selected [${engineOverride}] for "${newRole}"${rationale ? ` — ${rationale}` : ''}` });
+        if (agent.id === state.activeAgentId) renderMessages();
+
+        const spawnedAgent = await createAndRegisterAgent(newRole, {
+          autoSwitch: false, speakGreeting: false, engineOverride, projectId: agent.projectId, isLead: false
+        });
+        agent.history.push({ role: 'relay', text: `🔗 Assigned to ${spawnedAgent.name} [${spawnedAgent.provider}:${spawnedAgent.model}]: "${subTask}"` });
+        spawnedAgent.history.push({ role: 'user', text: `[From Lead ${agent.name}]: ${subTask}`, isTask: true });
+
+        triggerRelayVisual(agent.id, spawnedAgent.id, 3800);
+        if (agent.id === state.activeAgentId) renderMessages();
+
+        setAgentStatus(agent, 'IDLE');
+        const peerReply = await runAgentTurn(spawnedAgent, hopCount + 1);
+
+        triggerRelayVisual(spawnedAgent.id, agent.id, 3000);
+        agent.history.push({ role: 'relay', text: `📩 Response received from ${spawnedAgent.name}` });
+        agent.history.push({
+          role: 'user',
+          text: `[${spawnedAgent.name} replied]:\n${peerReply}\n\nSynthesize final response concisely (no additional SPAWN).`
+        });
+        if (agent.id === state.activeAgentId) renderMessages();
+        return await runAgentTurn(agent, hopCount + 1);
+      }
+
+      // 6. Delegate to Existing Teammate
+      const delegateRegex = /\[\[DELEGATE:\s*([^|\]]+?)\s*\|\s*([^\]]+?)\s*\]\]/i;
+      const match = fullResponse.match(delegateRegex);
+      if (match && state.agentMeshEnabled && hopCount < MAX_DELEGATION_HOPS) {
+        const peerAgent = findAgentByQuery(match[1], agent.projectId);
+        const subTask = match[2].trim();
+        if (peerAgent && peerAgent.id !== agent.id) {
+          if (peerAgent.cleanPerTask) peerAgent.history = [];
+          replyObj.text = fullResponse.replace(delegateRegex, '').trim() || `Delegating to ${peerAgent.name}...`;
+          agent.history.push({ role: 'relay', text: `🔗 Delegated to ${peerAgent.name} [${peerAgent.provider}]: "${subTask}"` });
+          peerAgent.history.push({ role: 'user', text: `[From ${agent.name}]: ${subTask}`, isTask: true });
+          triggerRelayVisual(agent.id, peerAgent.id, 3500);
+          if (agent.id === state.activeAgentId) renderMessages();
+
+          setAgentStatus(agent, 'IDLE');
+          const peerReply = await runAgentTurn(peerAgent, hopCount + 1);
+
+          triggerRelayVisual(peerAgent.id, agent.id, 3000);
+          agent.history.push({ role: 'relay', text: `📩 Response received from ${peerAgent.name}` });
+          agent.history.push({ role: 'user', text: `[Peer ${peerAgent.name} replied]:\n${peerReply}\n\nSynthesize final response.` });
+          if (agent.id === state.activeAgentId) renderMessages();
+          return await runAgentTurn(agent, hopCount + 1);
+        }
+      }
+
+      const { cleanedText, artifacts } = await processAgentArtifacts(replyObj.text);
+      replyObj.text = cleanedText;
+      if (artifacts.length > 0) {
+        replyObj.artifacts = artifacts.map((art, i) => {
+          const blobKey = `${Date.now()}-${i}-${art.name}`;
+          if (art.blob) sessionArtifactBlobs.set(blobKey, art.blob);
+          return { name: art.name, downloadName: art.downloadName || art.name, type: art.type, savedInSandbox: art.savedInSandbox, error: art.error, blobKey };
+        });
+      }
+
+      setAgentStatus(agent, 'IDLE'); persistAgents();
+      if (agent.id === state.activeAgentId) { renderMessages(); speakText(replyObj.text, agent); }
+      return replyObj.text;
+    } catch (err) {
+      replyObj.text = `⚠️ ${err.message}`;
+      setAgentStatus(agent, 'IDLE'); persistAgents();
+      if (agent.id === state.activeAgentId) renderMessages();
+      return replyObj.text;
+    } finally { updateTelemetry(); }
+  }
+
+  async function dispatchToAgent(rawText, isTask = false) {
+    stopSpeaking();
+    let targetAgent = getActiveAgent();
+    let cleanText = rawText;
+
+    const mentionMatch = rawText.match(/^@([^\s:]+)\s+([\s\S]+)$/);
+    if (mentionMatch) {
+      const mentioned = findAgentByQuery(mentionMatch[1], state.activeProjectId === 'ALL' ? null : state.activeProjectId) || findAgentByQuery(mentionMatch[1]);
+      if (mentioned) {
+        targetAgent = mentioned;
+        cleanText = mentionMatch[2].trim();
+        if (targetAgent.id !== state.activeAgentId) switchAgent(targetAgent.id);
+      }
+    }
+    if (targetAgent.sleeping) wakeAgent(targetAgent);
+    if (targetAgent.cleanPerTask && isTask) {
+      targetAgent.history = [];
+    }
+    targetAgent.history.push({ role: 'user', text: isTask ? `[ASSIGNED TASK]: ${cleanText}` : cleanText, isTask });
+    renderMessages();
+    await runAgentTurn(targetAgent, 0);
+  }
+
+  const chatInput = document.getElementById('chatInput');
+  const mentionPopup = document.getElementById('mentionPopup');
+  chatInput.addEventListener('input', () => {
+    const match = chatInput.value.match(/(?:^|\s)@([^\s]*)$/);
+    if (!match) { mentionPopup.classList.remove('open'); return; }
+    const q = match[1].toLowerCase();
+    const matches = getVisibleAgents().filter(a => a.name.toLowerCase().includes(q) || a.role.toLowerCase().includes(q));
+    if (!matches.length) { mentionPopup.classList.remove('open'); return; }
+    mentionPopup.innerHTML = '';
+    matches.forEach(a => {
+      const item = document.createElement('div');
+      item.className = 'mention-item';
+      item.innerHTML = `<span><b style="color:${a.primaryColor}">@${a.name.replace(/\s+/g, '')}</b> (${a.role})</span><span class="provider-pill ${a.provider}">${a.provider}</span>`;
+      item.addEventListener('click', () => {
+        chatInput.value = chatInput.value.replace(/(?:^|\s)@([^\s]*)$/, (m) => `${m.startsWith(' ') ? ' ' : ''}@${a.name.replace(/\s+/g, '')} `);
+        mentionPopup.classList.remove('open');
+        chatInput.focus();
+      });
+      mentionPopup.appendChild(item);
+    });
+    mentionPopup.classList.add('open');
+  });
+
+  document.getElementById('taskForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const taskInput = document.getElementById('taskInput');
+    if (!taskInput.value.trim()) return;
+    const t = taskInput.value.trim();
+    taskInput.value = '';
+    await dispatchToAgent(t, true);
+  });
+
+  chatInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      mentionPopup.classList.remove('open');
+      document.getElementById('chatForm').dispatchEvent(new Event('submit'));
+    }
+  });
+
+  document.getElementById('chatForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    mentionPopup.classList.remove('open');
+    if (!chatInput.value.trim()) return;
+    const t = chatInput.value.trim();
+    chatInput.value = '';
+    await dispatchToAgent(t, false);
+  });
+
+  document.getElementById('clearChatBtn').addEventListener('click', () => {
+    stopSpeaking();
+    const a = getActiveAgent();
+    a.history = [{ role: 'model', text: `${a.name} memory cleared.` }];
+    persistAgents(); renderMessages();
+  });
+
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    triggerBlobDownload(new Blob([JSON.stringify({ projects: state.projects, agents: state.agents }, null, 2)], { type: 'application/json' }), `agent_foundry_workspace.json`);
+  });
+
+  const importFileInput = document.getElementById('importFileInput');
+  document.getElementById('importBtn').addEventListener('click', () => importFileInput.click());
+  importFileInput.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (Array.isArray(parsed.projects) && parsed.projects.length) state.projects = parsed.projects;
+      const incomingAgents = Array.isArray(parsed.agents) ? parsed.agents : Array.isArray(parsed) ? parsed : [];
+      if (incomingAgents.length) {
+        state.agents = incomingAgents.map((a, idx) => ({
+          ...a,
+          projectId: a.projectId || state.projects[0].id,
+          provider: a.provider || 'gemini',
+          isLead: typeof a.isLead === 'boolean' ? a.isLead : (idx === 0 || a.archetype === 'architect'),
+          cleanPerTask: Boolean(a.cleanPerTask),
+          capabilities: Array.isArray(a.capabilities) ? a.capabilities : inferCapabilities(a.role, a.isLead),
+          status: a.sleeping ? 'SLEEPING' : 'IDLE'
+        }));
+        state.activeProjectId = state.projects[0].id;
+        switchAgent(state.agents[0].id);
+        persistAgents();
+      }
+    } catch (err) { alert(`Import failed: ${err.message}`); }
+    finally { importFileInput.value = ''; }
+  });
+
+  renderProjectSelectors();
+  rebuildEngineDropdowns();
+  switchAgent(state.activeAgentId);
+</script>
+</body>
+</html>
